@@ -23,13 +23,13 @@ pub struct EventQueue {
 #[derive(Clone, AnchorDeserialize, AnchorSerialize, InitSpace)]
 pub enum Side {
     Buy,
-    Sell
+    Sell,
 }
 
 #[derive(Clone, AnchorDeserialize, AnchorSerialize, InitSpace)]
 pub enum Type {
     Limit,
-    Market
+    Market,
 }
 
 #[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace)]

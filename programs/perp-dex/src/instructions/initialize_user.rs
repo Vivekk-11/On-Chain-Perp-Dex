@@ -1,5 +1,5 @@
-use anchor_lang::prelude::*;
 use crate::accounts::initialize_user::InitializeUser;
+use anchor_lang::prelude::*;
 
 pub fn handler(ctx: Context<InitializeUser>, name: String) -> Result<()> {
     let user = &mut ctx.accounts.user;

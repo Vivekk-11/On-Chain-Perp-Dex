@@ -4,7 +4,10 @@ use anchor_spl::{
     token::{Mint, Token, TokenAccount},
 };
 
-use crate::state::{global_config::GlobalConfig, queue::{EventQueue, RequestQueue}};
+use crate::state::{
+    global_config::GlobalConfig,
+    queue::{EventQueue, RequestQueue},
+};
 
 #[derive(Accounts)]
 pub struct InitializeGlobalConfig<'info> {

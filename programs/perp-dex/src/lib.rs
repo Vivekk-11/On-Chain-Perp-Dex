@@ -4,12 +4,12 @@ use anchor_lang::prelude::*;
 mod accounts;
 mod instructions;
 mod state;
-use crate::accounts::initialize_config::InitializeGlobalConfig;
+mod errors;
+use crate::accounts::{initialize_config::InitializeGlobalConfig, initialize_user::InitializeUser, user_deposit::UserDeposit};
 
 declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
 pub mod perp_dex {
-    use crate::{accounts::initialize_user::InitializeUser, instructions::initialize_user::handler};
 
     use super::*;
 
@@ -34,6 +34,10 @@ pub mod perp_dex {
     }
 
     pub fn initialize_user(ctx: Context<InitializeUser>, name: String) -> Result<()> {
-        handler(ctx, name)
+        instructions::initialize_user::handler(ctx, name)
+    }
+
+    pub fn deposit(ctx: Context<UserDeposit>, amount: u64) -> Result<()> {
+        instructions::user_deposit::handler(ctx, amount)
     }
 }

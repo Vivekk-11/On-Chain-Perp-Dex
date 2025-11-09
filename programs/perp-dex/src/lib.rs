@@ -9,6 +9,8 @@ use crate::accounts::initialize_config::InitializeGlobalConfig;
 declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
 pub mod perp_dex {
+    use crate::{accounts::initialize_user::InitializeUser, instructions::initialize_user::handler};
+
     use super::*;
 
     pub fn initialize_global(
@@ -29,5 +31,9 @@ pub mod perp_dex {
             oracle_band_bps,
             funding_interval_secs,
         )
+    }
+
+    pub fn initialize_user(ctx: Context<InitializeUser>, name: String) -> Result<()> {
+        handler(ctx, name)
     }
 }

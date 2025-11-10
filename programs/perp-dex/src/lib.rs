@@ -6,11 +6,11 @@ mod instructions;
 mod state;
 mod errors;
 use crate::accounts::{initialize_config::InitializeGlobalConfig, initialize_user::InitializeUser, user_deposit::UserDeposit};
+use crate::accounts::initialize_market::InitializeMarket;
 
 declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
 pub mod perp_dex {
-
     use super::*;
 
     pub fn initialize_global(
@@ -40,4 +40,36 @@ pub mod perp_dex {
     pub fn deposit(ctx: Context<UserDeposit>, amount: u64) -> Result<()> {
         instructions::user_deposit::handler(ctx, amount)
     }
+
+    pub fn initialize_market(
+        ctx: Context<InitializeMarket>,
+        symbol: String,
+        oracle_pubkey: Pubkey,
+        oracle_last_price: u64,
+        oracle_last_updated_ts: u64,
+        required_im: u64,
+        maintenance_margin: u64,
+        cum_funding_long: u64,
+        cum_funding_short: u64,
+        tick_size: u64,
+        step_size: u64,
+        min_order_notional: u64,
+    ) -> Result<()> {
+        instructions::initialize_market::handler(
+            ctx,
+            symbol,
+            oracle_pubkey,
+            oracle_last_price,
+            oracle_last_updated_ts,
+            required_im,
+            maintenance_margin,
+            cum_funding_long,
+            cum_funding_short,
+            tick_size,
+            step_size,
+            min_order_notional
+        )
+    }
+
+    // TODO: update market, only last oracle price and last oracle updated ts
 }

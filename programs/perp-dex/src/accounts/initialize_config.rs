@@ -20,7 +20,7 @@ pub struct InitializeGlobalConfig<'info> {
         init_if_needed,
         payer = admin,
         associated_token::mint = token_mint,
-        associated_token::authority = admin,
+        associated_token::authority = global_config,
     )]
     pub margin_pool: Account<'info, TokenAccount>,
 
@@ -28,7 +28,7 @@ pub struct InitializeGlobalConfig<'info> {
         init_if_needed,
         payer = admin,
         associated_token::mint = token_mint,
-        associated_token::authority = admin
+        associated_token::authority = global_config
     )]
     pub insurance_fund: Account<'info, TokenAccount>,
 
@@ -36,7 +36,7 @@ pub struct InitializeGlobalConfig<'info> {
         init_if_needed,
         payer = admin,
         associated_token::mint = token_mint,
-        associated_token::authority = admin
+        associated_token::authority = global_config
     )]
     pub fee_vault: Account<'info, TokenAccount>,
 

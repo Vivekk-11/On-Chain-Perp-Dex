@@ -1,0 +1,59 @@
+use anchor_lang::prelude::*;
+use anchor_spl::{associated_token::AssociatedToken, token::{Mint, Token, TokenAccount}};
+
+use crate::state::{global_config::GlobalConfig, market::Market, queue::RequestQueue, user::{User}};
+
+#[derive(Accounts)]
+#[instruction(market_symbol: String)]
+pub struct PlaceOrder<'info> {
+    #[account(mut)]
+    pub signer: Signer<'info>,
+
+    pub token_mint: Account<'info, Mint>,
+
+    #[account(
+        mut,
+        seeds = [b"user", signer.key().as_ref()],
+        bump
+    )]
+    pub user: Account<'info, User>,
+
+    #[account(
+        mut,
+        seeds = [b"market", market_symbol.as_bytes()],
+        bump
+    )]
+    pub market: Account<'info, Market>,
+
+    #[account(
+        mut,
+        seeds = [b"request-queue"],
+        bump  
+    )]
+    pub request_queue: Account<'info, RequestQueue>,
+
+    #[account(
+        mut,
+        seeds = [b"global-config"],
+        bump  
+    )]
+    pub global_config: Account<'info, GlobalConfig>,
+
+    #[account(
+        mut,
+        associated_token::mint = token_mint,
+        associated_token:: authority = user,
+    )]
+    pub user_ata: Account<'info, TokenAccount>,
+
+    #[account(
+        mut,
+        associated_token::mint = token_mint,
+        associated_token:: authority = global_config,
+    )]
+    pub margin_pool: Account<'info, TokenAccount>,
+
+    pub system_program: Program<'info, System>,
+    pub token_program: Program<'info, Token>,
+    pub associated_token_program: Program<'info, AssociatedToken>
+}

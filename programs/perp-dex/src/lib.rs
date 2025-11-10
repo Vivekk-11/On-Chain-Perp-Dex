@@ -5,8 +5,10 @@ mod accounts;
 mod instructions;
 mod state;
 mod errors;
+mod events;
 use crate::accounts::{initialize_config::InitializeGlobalConfig, initialize_user::InitializeUser, user_deposit::UserDeposit};
 use crate::accounts::initialize_market::InitializeMarket;
+use crate::{accounts::place_order::PlaceOrder, state::queue::{Side, Type}};
 
 declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
@@ -68,6 +70,26 @@ pub mod perp_dex {
             tick_size,
             step_size,
             min_order_notional
+        )
+    }
+
+    pub fn place_order(
+        ctx: Context<PlaceOrder>,
+        leverage: u64,
+        margin: u64,
+        market_symbol: String,
+        side: Side,
+        order_type: Type,
+        limit_price: Option<u64>
+    ) -> Result<()> {
+        instructions::place_order::handler(
+            ctx,
+            leverage,
+            margin,
+            market_symbol,
+            limit_price,
+            side,
+            order_type
         )
     }
 

@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::{associated_token::AssociatedToken, token::{Mint, Token, TokenAccount}};
 
-use crate::state::{global_config::GlobalConfig, market::Market, queue::RequestQueue, user::{User}};
+use crate::state::{global_config::GlobalConfig, market::Market, queue::RequestQueue, user::{Position, User}};
 
 #[derive(Accounts)]
 #[instruction(market_symbol: String)]
@@ -38,6 +38,15 @@ pub struct PlaceOrder<'info> {
         bump  
     )]
     pub global_config: Account<'info, GlobalConfig>,
+
+    #[account(
+        init_if_needed,
+        payer = user,
+        seeds = [b"user-position", user.key().as_ref(), market.key().as_ref()],
+        space = Position::INIT_SPACE,
+        bump
+    )]
+    pub user_positions: Account<'info, Position>,
 
     #[account(
         mut,

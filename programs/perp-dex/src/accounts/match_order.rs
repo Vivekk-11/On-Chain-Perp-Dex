@@ -1,0 +1,73 @@
+use anchor_lang::prelude::*;
+use crate::state::{global_config::GlobalConfig, market::{LongOrderbook, Market, ShortOrderbook}, queue::{EventQueue, RequestQueue, Side}, user::{Position, User}};
+
+#[derive(Accounts)]
+#[instruction(market_symbol: String, user_pubkey: Pubkey)]
+pub struct MatchOrder<'info> {
+    pub off_chain_cranker: Signer<'info>,
+
+    #[account(
+        mut,
+        seeds = [b"market", market_symbol.as_bytes()],
+        bump
+    )]
+    pub market: Account<'info, Market>,
+
+    #[account(
+        mut,
+        seeds = [b"long-orderbook", market.key().as_ref()],
+        bump
+    )]
+    pub long_orderbook: Account<'info, LongOrderbook>,
+
+    #[account(
+        mut,
+        seeds = [b"short-orderbook", market.key().as_ref()],
+        bump
+    )]
+    pub short_orderbook: Account<'info, ShortOrderbook>,
+
+    #[account(
+        mut,
+        seeds = [b"user", user_pubkey.as_ref()],
+        bump
+    )]
+    pub user: Account<'info, User>,
+
+    #[account(
+        mut,
+        seeds = [b"user-position", user.key().as_ref(), market.key().as_ref()],
+        bump
+    )]
+    pub user_positions: Account<'info, Position>,
+
+    #[account(
+        mut,
+        seeds = [b"global-config"],
+        bump  
+    )]
+    pub global_config: Account<'info, GlobalConfig>,
+
+    #[account(
+        mut,
+        seeds = [b"request-queue"],
+        bump
+    )]
+    pub request_queue: Account<'info, RequestQueue>,
+
+    #[account(
+        mut,
+        seeds = [b"event-queue"],
+        bump
+    )]
+    pub event_queue: Account<'info, EventQueue>
+}
+
+pub struct MatchOrderParams {
+    pub _market_symbol: String,
+    pub _user_pubkey: Pubkey,
+    pub order_id: u128,
+    pub side: Side,
+    pub position_size: u128,
+    pub ts: i64,
+}

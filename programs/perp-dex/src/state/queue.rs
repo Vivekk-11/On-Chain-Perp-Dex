@@ -1,6 +1,7 @@
 use anchor_lang::prelude::*;
-
-use crate::state::global_config::MAX_REQUEST_QUEUE;
+use crate::errors::ErrorCode;
+use crate::events::SettleOrderEvent;
+use crate::state::{global_config::MAX_REQUEST_QUEUE, user::OrderStatus};
 
 #[account]
 #[derive(InitSpace)]
@@ -21,17 +22,15 @@ pub struct RequestQueueHeader {
 #[account]
 #[derive(InitSpace)]
 pub struct EventQueue {
-    head: u16,
-    tail: u16,
-    capacity: u16,
-    items: [RequestItem; MAX_REQUEST_QUEUE], //TODO: need to change the item type, it's not same as request queue item
+    pub header: EventQueueHeader,
+    pub items: [FillEvent; MAX_REQUEST_QUEUE],
 }
 
 #[derive(Clone, AnchorDeserialize, AnchorSerialize, InitSpace, Copy, Default)]
 pub enum Side {
     #[default]
-    Buy,
-    Sell,
+    Long,
+    Short,
 }
 
 #[derive(Clone, AnchorDeserialize, AnchorSerialize, InitSpace, Copy, Default)]
@@ -41,7 +40,7 @@ pub enum Type {
     Market,
 }
 
-#[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace)]
+#[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace, Copy)]
 pub struct RequestItem {
     pub order_id: u128,
     pub side: Side,
@@ -49,4 +48,51 @@ pub struct RequestItem {
     pub initial_margin: u64,
     pub leverage: u64,
     pub owner: Pubkey,
+}
+
+#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, InitSpace)]
+pub struct FillEvent {
+    pub taker: Pubkey,
+    pub taker_order_id: u128,
+    pub maker: Option<Pubkey>,
+    pub maker_order_id: Option<u128>,
+    pub price: u64,
+    pub qty: u64,
+    pub side: Side,
+    pub taker_margin: u64,
+    pub taker_leverage: u64,
+    pub taker_order_status: OrderStatus,
+    pub maker_order_status: Option<OrderStatus>,
+}
+
+#[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace)]
+pub struct EventQueueHeader {
+    pub count: u16,
+    pub head: u16,
+    pub tail: u16,
+    pub capacity: u16,
+}
+
+impl EventQueue {
+    pub fn add_fill(&mut self, fill_event: FillEvent) -> Result<()> {
+        require!(self.header.count < self.header.capacity, ErrorCode::EventQueueIsFull);
+
+        let tail_index = self.header.tail as usize;
+        self.items[tail_index] = fill_event;
+
+        self.header.tail = (self.header.tail + 1) % self.header.capacity;
+        self.header.count += 1;
+
+        emit!(SettleOrderEvent {
+            taker_order_id: fill_event.taker_order_id,
+            taker: fill_event.taker,
+            maker_order_id: fill_event.maker_order_id,
+            maker: fill_event.maker,
+            side: fill_event.side,
+            taker_order_status: fill_event.taker_order_status,
+            maker_order_status: fill_event.maker_order_status,
+        });
+
+        Ok(())
+    }
 }

@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 use anchor_spl::{associated_token::get_associated_token_address, token::{Transfer, transfer}};
-use crate::{accounts::place_order::PlaceOrder, events::PlaceOrderEvent, state::{global_config::MAX_REQUEST_QUEUE, queue::{RequestItem, Side, Type}}};
+use crate::{accounts::place_order::PlaceOrder, events::PlaceOrderEvent, state::queue::{RequestItem, Side, Type}};
 use crate::errors::ErrorCode;
 
 pub fn handler(
@@ -58,13 +58,15 @@ pub fn handler(
         side,
         order_type,
         leverage
-    };
+    };    
 
-    let current_index = request_queue.header.count as usize;
+    let tail_index = request_queue.header.tail as usize;
 
-    require!(current_index < MAX_REQUEST_QUEUE, ErrorCode::QueueIsFull);
+    require!(request_queue.header.count < request_queue.header.capacity, ErrorCode::RequestQueueIsFull);
+
+    request_queue.items[tail_index] = request_item;
     
-    request_queue.items[current_index] = request_item;
+    request_queue.header.tail = (request_queue.header.tail + 1) % request_queue.header.capacity;
     
     request_queue.header.count += 1;
     request_queue.header.next_sequence_number += 1;

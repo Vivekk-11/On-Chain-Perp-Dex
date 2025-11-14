@@ -35,6 +35,7 @@ pub struct Order {
 pub enum OrderStatus {
     #[default]
     Success,
+    PartialFill,
     Pending,
     Failed
 }

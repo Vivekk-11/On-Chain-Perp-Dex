@@ -21,5 +21,17 @@ pub enum ErrorCode {
     InsufficientMargin,
 
     #[msg("Request Queue is full")]
-    QueueIsFull,
+    RequestQueueIsFull,
+
+    #[msg("Event Queue is full")]
+    EventQueueIsFull,
+
+    #[msg("Slab is full")]
+    SlabFull,
+
+    #[msg("Order Id Should be Equal!")]
+    OrderIdMismatch,
+
+    #[msg("User Pubkey Should be Equal!")]
+    UserPubkeyMismatch,
 }

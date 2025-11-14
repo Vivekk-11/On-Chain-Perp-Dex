@@ -9,10 +9,13 @@ mod events;
 use crate::accounts::{initialize_config::InitializeGlobalConfig, initialize_user::InitializeUser, user_deposit::UserDeposit};
 use crate::accounts::initialize_market::InitializeMarket;
 use crate::{accounts::place_order::PlaceOrder, state::queue::{Side, Type}};
+use crate::accounts::match_order::MatchOrder;
 
 declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
 pub mod perp_dex {
+    use crate::accounts::match_order::MatchOrderParams;
+
     use super::*;
 
     pub fn initialize_global(
@@ -90,6 +93,16 @@ pub mod perp_dex {
             limit_price,
             side,
             order_type
+        )
+    }
+
+    pub fn match_order(
+        ctx: Context<MatchOrder>,
+        match_order_params: MatchOrderParams
+    ) -> Result<()> {
+        instructions::match_order::handler(
+            ctx,
+            match_order_params
         )
     }
 

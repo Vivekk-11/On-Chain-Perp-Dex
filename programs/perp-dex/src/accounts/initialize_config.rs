@@ -61,7 +61,7 @@ pub struct InitializeGlobalConfig<'info> {
     #[account(
         init_if_needed,
         payer = admin,
-        seeds = [b"request-queue"],
+        seeds = [b"event-queue"],
         bump,
         space = EventQueue::INIT_SPACE
     )]

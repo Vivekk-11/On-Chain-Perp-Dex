@@ -1,5 +1,7 @@
-use anchor_lang::prelude::*;
 use crate::state::queue::{Side, Type};
+use anchor_lang::prelude::*;
+
+pub const MAX_ORDERS_IN_POSITION: usize = 1024;
 
 #[account]
 #[derive(InitSpace)]
@@ -15,9 +17,12 @@ pub struct User {
 pub struct Position {
     pub owner: Pubkey,
     pub market: Pubkey,
-    pub orders: [Order; 128],
+    pub orders: [Order; MAX_ORDERS_IN_POSITION],
     pub next_order_idx: u8,
     pub total_orders_placed: u64,
+    pub net_size: i64,
+    pub average_entry_price: u64,
+    pub total_margin: u64,
 }
 
 #[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace, Copy, Default)]
@@ -28,7 +33,7 @@ pub struct Order {
     pub ts: i64,
     pub side: Side,
     pub order_type: Type,
-    pub status: OrderStatus
+    pub status: OrderStatus,
 }
 
 #[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace, Copy, Default, PartialEq, Eq)]
@@ -37,5 +42,5 @@ pub enum OrderStatus {
     Success,
     PartialFill,
     Pending,
-    Failed
+    Failed,
 }

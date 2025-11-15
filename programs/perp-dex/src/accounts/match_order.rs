@@ -1,5 +1,10 @@
+use crate::state::{
+    global_config::GlobalConfig,
+    market::{LongOrderbook, Market, ShortOrderbook},
+    queue::{EventQueue, RequestQueue, Side},
+    user::{Position, User},
+};
 use anchor_lang::prelude::*;
-use crate::state::{global_config::GlobalConfig, market::{LongOrderbook, Market, ShortOrderbook}, queue::{EventQueue, RequestQueue, Side}, user::{Position, User}};
 
 #[derive(Accounts)]
 #[instruction(market_symbol: String, user_pubkey: Pubkey)]
@@ -60,7 +65,7 @@ pub struct MatchOrder<'info> {
         seeds = [b"event-queue"],
         bump
     )]
-    pub event_queue: Account<'info, EventQueue>
+    pub event_queue: Account<'info, EventQueue>,
 }
 
 pub struct MatchOrderParams {

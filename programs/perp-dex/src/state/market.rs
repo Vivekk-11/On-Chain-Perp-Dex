@@ -41,20 +41,22 @@ pub struct SlabNode {
     pub right: u32,
     pub parent: u32,
     pub next: u32,
+    pub margin: u64,
+    pub leverage: u64,
 }
 
 #[account]
 #[derive(InitSpace)]
 pub struct LongOrderbook {
     pub header: SlabHeader,
-    pub nodes: [SlabNode; MAX_ORDERS]
+    pub nodes: [SlabNode; MAX_ORDERS],
 }
 
 #[account]
 #[derive(InitSpace)]
 pub struct ShortOrderbook {
     pub header: SlabHeader,
-    pub nodes: [SlabNode; MAX_ORDERS]
+    pub nodes: [SlabNode; MAX_ORDERS],
 }
 
 impl LongOrderbook {
@@ -98,7 +100,7 @@ impl LongOrderbook {
             self.nodes[idx as usize].left = NULL;
             self.nodes[idx as usize].right = NULL;
 
-            return Ok(())
+            return Ok(());
         }
 
         let mut current = self.header.root;
@@ -139,11 +141,11 @@ impl LongOrderbook {
             let node = &self.nodes[current as usize];
 
             if node.order_id == order_id {
-                return Some(current)
+                return Some(current);
             } else if order_id < node.order_id {
-            current = node.left;
+                current = node.left;
             } else {
-            current = node.right;
+                current = node.right;
             }
         }
 
@@ -208,17 +210,17 @@ impl LongOrderbook {
             let idx = self.header.free_head;
             self.header.free_head = self.nodes[idx as usize].next;
             self.nodes[idx as usize].next = NULL;
-            return Ok(idx)
+            return Ok(idx);
         }
 
         let idx = self.header.bump_index;
         if idx as usize >= self.nodes.len() {
             // TODO: fail the position for this particular user!
-            return Err(error!(ErrorCode::SlabFull))
+            return Err(error!(ErrorCode::SlabFull));
         }
 
         self.header.bump_index += 1;
-        return Ok(idx)
+        return Ok(idx);
     }
 
     /// Free a node (push back to free list)
@@ -232,11 +234,11 @@ impl LongOrderbook {
     /// Get the next node (in-order traversal successor)
     pub fn successor(&self, idx: u32) -> Option<u32> {
         if idx == NULL {
-            return None
+            return None;
         }
 
         let right = self.nodes[idx as usize].right;
-        
+
         if right != NULL {
             let mut current = right;
             while self.nodes[current as usize].left != NULL {
@@ -277,17 +279,20 @@ impl LongOrderbook {
         require!(filled_qty <= node.qty, ErrorCode::InvalidQuantity);
 
         node.qty -= filled_qty;
-    
+
         if node.qty == 0 {
             self.remove_node(idx)?;
-            Ok(true)  // Status: Fuck yeah, Success!!!
+            Ok(true) // Status: Fuck yeah, Success!!!
         } else {
             Ok(false) // Status: Partially filled :(
         }
     }
 
-    pub fn match_down_to_price(&mut self, min_price: u64, mut remaining_qty: u64) 
-    -> Result<Vec<(u32, u64, u64, Pubkey)>>  {
+    pub fn match_down_to_price(
+        &mut self,
+        min_price: u64,
+        mut remaining_qty: u64,
+    ) -> Result<Vec<(u32, u64, u64, Pubkey)>> {
         let mut fills = Vec::new();
 
         while remaining_qty > 0 {
@@ -323,7 +328,7 @@ impl ShortOrderbook {
         loop {
             let left = self.nodes[current as usize].left;
             if left == NULL {
-                return Some(current)
+                return Some(current);
             }
             current = left;
         }
@@ -344,7 +349,7 @@ impl ShortOrderbook {
     /// insert a node (call allocate first, which allocates a node with free space, and then call this to connect dots)
     pub fn insert_node(&mut self, idx: u32) -> Result<()> {
         assert!(idx != NULL, "Yo, Why the fuck is idx null here, nigga?");
-        
+
         let new_order_id = self.nodes[idx as usize].order_id;
 
         if self.header.root == NULL {
@@ -354,7 +359,7 @@ impl ShortOrderbook {
             self.nodes[idx as usize].left = NULL;
             self.nodes[idx as usize].right = NULL;
 
-            return Ok(())
+            return Ok(());
         }
 
         let mut current = self.header.root;
@@ -394,9 +399,9 @@ impl ShortOrderbook {
 
         while current != NULL {
             let node = &self.nodes[current as usize];
-            
+
             if node.order_id == order_id {
-                return Some(current)
+                return Some(current);
             } else if order_id < node.order_id {
                 current = node.left;
             } else {
@@ -465,17 +470,17 @@ impl ShortOrderbook {
             let idx = self.header.free_head;
             self.header.free_head = self.nodes[idx as usize].next;
             self.nodes[idx as usize].next = NULL;
-            return Ok(idx)
+            return Ok(idx);
         }
 
         let idx = self.header.bump_index;
         if idx as usize >= self.nodes.len() {
             // TODO: fail the position for this particular user!
-            return Err(error!(ErrorCode::SlabFull))
+            return Err(error!(ErrorCode::SlabFull));
         }
 
         self.header.bump_index += 1;
-        return Ok(idx)
+        return Ok(idx);
     }
 
     /// Free a node (push back to free list)
@@ -489,7 +494,7 @@ impl ShortOrderbook {
     /// Get the next node (in-order traversal successor)
     pub fn successor(&self, idx: u32) -> Option<u32> {
         if idx == NULL {
-            return None
+            return None;
         }
 
         let right = self.nodes[idx as usize].right;
@@ -511,9 +516,9 @@ impl ShortOrderbook {
         }
 
         if parent == NULL {
-            return None
+            return None;
         } else {
-            return Some(parent)
+            return Some(parent);
         }
     }
 
@@ -534,17 +539,20 @@ impl ShortOrderbook {
         require!(filled_qty <= node.qty, ErrorCode::InvalidQuantity);
 
         node.qty -= filled_qty;
-        
+
         if node.qty == 0 {
             self.remove_node(idx)?;
-            Ok(true)  // Status: Fuck yeah, Success!!!
+            Ok(true) // Status: Fuck yeah, Success!!!
         } else {
             Ok(false) // Status: Partially filled :(
         }
     }
 
-    pub fn match_up_to_price(&mut self, max_price: u64, mut remaining_qty: u64)
-    -> Result<Vec<(u32, u64, u64, Pubkey)>> {
+    pub fn match_up_to_price(
+        &mut self,
+        max_price: u64,
+        mut remaining_qty: u64,
+    ) -> Result<Vec<(u32, u64, u64, Pubkey)>> {
         let mut fills = Vec::new();
 
         while remaining_qty > 0 {
@@ -554,7 +562,6 @@ impl ShortOrderbook {
             };
 
             let node = self.node(best_idx);
-
 
             if node.price > max_price {
                 break;

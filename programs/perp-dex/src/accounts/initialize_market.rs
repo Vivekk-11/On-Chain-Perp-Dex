@@ -1,6 +1,9 @@
 use anchor_lang::prelude::*;
 
-use crate::state::{global_config::GlobalConfig, market::{LongOrderbook, Market, ShortOrderbook}};
+use crate::state::{
+    global_config::GlobalConfig,
+    market::{LongOrderbook, Market, ShortOrderbook},
+};
 
 #[derive(Accounts)]
 #[instruction(symbol: String)]

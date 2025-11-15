@@ -1,7 +1,15 @@
 use anchor_lang::prelude::*;
-use anchor_spl::{associated_token::AssociatedToken, token::{Mint, Token, TokenAccount}};
+use anchor_spl::{
+    associated_token::AssociatedToken,
+    token::{Mint, Token, TokenAccount},
+};
 
-use crate::state::{global_config::GlobalConfig, market::Market, queue::RequestQueue, user::{Position, User}};
+use crate::state::{
+    global_config::GlobalConfig,
+    market::Market,
+    queue::RequestQueue,
+    user::{Position, User},
+};
 
 #[derive(Accounts)]
 #[instruction(market_symbol: String)]
@@ -64,5 +72,5 @@ pub struct PlaceOrder<'info> {
 
     pub system_program: Program<'info, System>,
     pub token_program: Program<'info, Token>,
-    pub associated_token_program: Program<'info, AssociatedToken>
+    pub associated_token_program: Program<'info, AssociatedToken>,
 }

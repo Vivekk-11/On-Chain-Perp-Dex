@@ -1,52 +1,58 @@
-use anchor_lang::prelude::*;
-use crate::{accounts::match_order::{MatchOrder, MatchOrderParams}, state::{queue::{FillEvent, Side, Type}, user::OrderStatus}};
 use crate::errors::ErrorCode;
+use crate::{
+    accounts::match_order::{MatchOrder, MatchOrderParams},
+    state::{
+        queue::{FillEvent, Side, Type},
+        user::OrderStatus,
+    },
+};
+use anchor_lang::prelude::*;
 
-pub fn handler(
-    ctx: Context<MatchOrder>,
-    match_order_params: MatchOrderParams
-) -> Result<()> {
+pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -> Result<()> {
     let request_queue = &mut ctx.accounts.request_queue;
     let event_queue = &mut ctx.accounts.event_queue;
     let short_orderbook = &mut ctx.accounts.short_orderbook;
     let long_orderbook = &mut ctx.accounts.long_orderbook;
 
-    require!(request_queue.header.count > 0, ErrorCode::RequestQueueIsFull);
+    require!(
+        request_queue.header.count > 0,
+        ErrorCode::RequestQueueIsEmpty
+    );
 
     let head_index = request_queue.header.head as usize;
     let order = request_queue.items[head_index];
 
-    require!(order.order_id == match_order_params.order_id, ErrorCode::OrderIdMismatch);
-    require!(order.owner == match_order_params._user_pubkey, ErrorCode::UserPubkeyMismatch);
+    require!(
+        order.order_id == match_order_params.order_id,
+        ErrorCode::OrderIdMismatch
+    );
+    require!(
+        order.owner == match_order_params._user_pubkey,
+        ErrorCode::UserPubkeyMismatch
+    );
 
     request_queue.header.head = (request_queue.header.head + 1) % request_queue.header.capacity;
     request_queue.header.count -= 1;
 
-    let position_size = order.initial_margin.checked_mul(order.leverage)
-    .ok_or(ErrorCode::InvalidCalculation)?;
+    let position_size = order
+        .initial_margin
+        .checked_mul(order.leverage)
+        .ok_or(ErrorCode::InvalidCalculation)?;
 
     let price_limit = match order.order_type {
-        Type::Limit => {
-            (order.order_id >> 64) as u64
+        Type::Limit => (order.order_id >> 64) as u64,
+        Type::Market => match order.side {
+            Side::Long => u64::MAX,
+            Side::Short => 0,
         },
-        Type::Market => {
-            match order.side {
-                Side::Long => u64::MAX,
-                Side::Short => 0,
-            }
-        }
-    };
-    
-    let fills = match order.side {
-        Side::Long => {
-            short_orderbook.match_up_to_price(price_limit, position_size)?
-        },
-        Side::Short => {
-            long_orderbook.match_down_to_price(price_limit, position_size)?
-        }
     };
 
-    let total_filled : u64 = fills.iter().map(|(_, _, qty, _)| qty).sum();
+    let fills = match order.side {
+        Side::Long => short_orderbook.match_up_to_price(price_limit, position_size)?,
+        Side::Short => long_orderbook.match_down_to_price(price_limit, position_size)?,
+    };
+
+    let total_filled: u64 = fills.iter().map(|(_, _, qty, _)| qty).sum();
     let remaining = position_size - total_filled;
 
     let status = if fills.is_empty() {
@@ -66,6 +72,17 @@ pub fn handler(
             Side::Short => long_orderbook.node(*idx).order_id,
         };
 
+        let (maker_margin, maker_leverage) = match order.side {
+            Side::Long => (
+                short_orderbook.node(*idx).margin,
+                short_orderbook.node(*idx).leverage,
+            ),
+            Side::Short => (
+                long_orderbook.node(*idx).margin,
+                long_orderbook.node(*idx).leverage,
+            ),
+        };
+
         let maker_fully_filled = match order.side {
             Side::Long => short_orderbook.reduce_qty(*idx, *qty)?,
             Side::Short => long_orderbook.reduce_qty(*idx, *qty)?,
@@ -77,19 +94,25 @@ pub fn handler(
             OrderStatus::PartialFill
         };
 
-        event_queue.add_fill(FillEvent {
-            taker: order.owner,
-            taker_order_id: order.order_id,
-            maker: Some(*maker),
-            maker_order_id: Some(maker_order_id),
-            price: *price,
-            qty: *qty,
-            side: order.side,
-            taker_margin: order.initial_margin,
-            taker_leverage: order.leverage,
-            taker_order_status: status,
-            maker_order_status: Some(maker_status)
-        })?;
+        event_queue.add_fill(
+            FillEvent {
+                taker: order.owner,
+                taker_order_id: order.order_id,
+                maker: Some(*maker),
+                maker_order_id: Some(maker_order_id),
+                price: *price,
+                qty: *qty,
+                side: order.side,
+                taker_margin: order.initial_margin,
+                taker_leverage: order.leverage,
+                taker_order_status: status,
+                maker_order_status: Some(maker_status),
+                order_type: order.order_type,
+                maker_margin: Some(maker_margin),
+                maker_leverage: Some(maker_leverage),
+            },
+            &match_order_params._market_symbol,
+        )?;
     }
 
     if fills.is_empty() {
@@ -98,27 +121,35 @@ pub fn handler(
             Type::Market => 0,
         };
 
-        event_queue.add_fill(FillEvent {
-            taker: order.owner,
-            taker_order_id: order.order_id,
-            maker: None,
-            maker_order_id: None,
-            qty: position_size,
-            side: order.side,
-            taker_margin: order.initial_margin,
-            taker_leverage: order.leverage,
-            taker_order_status: status,
-            maker_order_status: None,
-            price,
-        })?;
-
+        event_queue.add_fill(
+            FillEvent {
+                taker: order.owner,
+                taker_order_id: order.order_id,
+                maker: None,
+                maker_order_id: None,
+                qty: position_size,
+                side: order.side,
+                taker_margin: order.initial_margin,
+                taker_leverage: order.leverage,
+                taker_order_status: status,
+                maker_order_status: None,
+                price,
+                order_type: order.order_type,
+                maker_leverage: None,
+                maker_margin: None,
+            },
+            &match_order_params._market_symbol,
+        )?;
     }
 
     if remaining > 0 {
         match order.order_type {
             Type::Market => {
-                msg!("Market order partially filled, remaining {} cancelled", remaining);
-            },
+                msg!(
+                    "Market order partially filled, remaining {} cancelled",
+                    remaining
+                );
+            }
             Type::Limit => {
                 let price = (order.order_id >> 64) as u64;
 
@@ -130,26 +161,33 @@ pub fn handler(
                         node.qty = remaining;
                         node.owner = order.owner;
                         node.order_id = order.order_id;
-                        
+                        node.margin = order.initial_margin;
+                        node.leverage = order.leverage;
+
                         long_orderbook.insert_node(idx)?;
-                    },
+                    }
                     Side::Short => {
                         let idx = short_orderbook.allocate_node()?;
-                        let node =  short_orderbook.node_mut(idx);
+                        let node = short_orderbook.node_mut(idx);
                         node.price = price;
                         node.qty = remaining;
                         node.owner = order.owner;
                         node.order_id = order.order_id;
+                        node.margin = order.initial_margin;
+                        node.leverage = order.leverage;
 
                         short_orderbook.insert_node(idx)?;
                     }
                 }
 
-                msg!("Added remaining {} to orderbook at price {}", remaining, price);
+                msg!(
+                    "Added remaining {} to orderbook at price {}",
+                    remaining,
+                    price
+                );
             }
         }
     }
 
     Ok(())
-
 }

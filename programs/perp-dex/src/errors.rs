@@ -23,8 +23,14 @@ pub enum ErrorCode {
     #[msg("Request Queue is full")]
     RequestQueueIsFull,
 
+    #[msg("Request Queue is empty")]
+    RequestQueueIsEmpty,
+
     #[msg("Event Queue is full")]
     EventQueueIsFull,
+
+    #[msg("Event Queue is empty")]
+    EventQueueIsEmpty,
 
     #[msg("Slab is full")]
     SlabFull,
@@ -34,4 +40,10 @@ pub enum ErrorCode {
 
     #[msg("User Pubkey Should be Equal!")]
     UserPubkeyMismatch,
+
+    #[msg("User has too many orders!")]
+    TooManyOrders,
+
+    #[msg("Insurance fund doesn't have enough balance!")]
+    InsufficientInsurance,
 }

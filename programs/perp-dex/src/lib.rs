@@ -2,19 +2,29 @@
 
 use anchor_lang::prelude::*;
 mod accounts;
-mod instructions;
-mod state;
 mod errors;
 mod events;
-use crate::accounts::{initialize_config::InitializeGlobalConfig, initialize_user::InitializeUser, user_deposit::UserDeposit};
+mod helpers;
+mod instructions;
+mod state;
 use crate::accounts::initialize_market::InitializeMarket;
-use crate::{accounts::place_order::PlaceOrder, state::queue::{Side, Type}};
 use crate::accounts::match_order::MatchOrder;
+use crate::accounts::{
+    initialize_config::InitializeGlobalConfig, initialize_user::InitializeUser,
+    user_deposit::UserDeposit,
+};
+use crate::{
+    accounts::place_order::PlaceOrder,
+    state::queue::{Side, Type},
+};
 
 declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
 pub mod perp_dex {
-    use crate::accounts::match_order::MatchOrderParams;
+    use crate::accounts::{
+        match_order::MatchOrderParams,
+        settle_order::{SettleOrder, SettleOrderParams},
+    };
 
     use super::*;
 
@@ -72,7 +82,7 @@ pub mod perp_dex {
             cum_funding_short,
             tick_size,
             step_size,
-            min_order_notional
+            min_order_notional,
         )
     }
 
@@ -83,7 +93,7 @@ pub mod perp_dex {
         market_symbol: String,
         side: Side,
         order_type: Type,
-        limit_price: Option<u64>
+        limit_price: Option<u64>,
     ) -> Result<()> {
         instructions::place_order::handler(
             ctx,
@@ -92,18 +102,22 @@ pub mod perp_dex {
             market_symbol,
             limit_price,
             side,
-            order_type
+            order_type,
         )
     }
 
     pub fn match_order(
         ctx: Context<MatchOrder>,
-        match_order_params: MatchOrderParams
+        match_order_params: MatchOrderParams,
     ) -> Result<()> {
-        instructions::match_order::handler(
-            ctx,
-            match_order_params
-        )
+        instructions::match_order::handler(ctx, match_order_params)
+    }
+
+    pub fn settle_order(
+        ctx: Context<SettleOrder>,
+        settle_order_params: SettleOrderParams,
+    ) -> Result<()> {
+        instructions::settle_order::handler(ctx, settle_order_params)
     }
 
     // TODO: update market, only last oracle price and last oracle updated ts

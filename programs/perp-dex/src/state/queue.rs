@@ -1,7 +1,7 @@
-use anchor_lang::prelude::*;
 use crate::errors::ErrorCode;
 use crate::events::SettleOrderEvent;
 use crate::state::{global_config::MAX_REQUEST_QUEUE, user::OrderStatus};
+use anchor_lang::prelude::*;
 
 #[account]
 #[derive(InitSpace)]
@@ -59,10 +59,13 @@ pub struct FillEvent {
     pub price: u64,
     pub qty: u64,
     pub side: Side,
+    pub order_type: Type,
     pub taker_margin: u64,
     pub taker_leverage: u64,
     pub taker_order_status: OrderStatus,
     pub maker_order_status: Option<OrderStatus>,
+    pub maker_margin: Option<u64>,
+    pub maker_leverage: Option<u64>,
 }
 
 #[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace)]
@@ -74,8 +77,11 @@ pub struct EventQueueHeader {
 }
 
 impl EventQueue {
-    pub fn add_fill(&mut self, fill_event: FillEvent) -> Result<()> {
-        require!(self.header.count < self.header.capacity, ErrorCode::EventQueueIsFull);
+    pub fn add_fill(&mut self, fill_event: FillEvent, market_symbol: &str) -> Result<()> {
+        require!(
+            self.header.count < self.header.capacity,
+            ErrorCode::EventQueueIsFull
+        );
 
         let tail_index = self.header.tail as usize;
         self.items[tail_index] = fill_event;
@@ -84,6 +90,7 @@ impl EventQueue {
         self.header.count += 1;
 
         emit!(SettleOrderEvent {
+            market_symbol: market_symbol.to_string(),
             taker_order_id: fill_event.taker_order_id,
             taker: fill_event.taker,
             maker_order_id: fill_event.maker_order_id,

@@ -7,11 +7,11 @@ pub struct PlaceOrderEvent {
     pub order_id: u128,
     pub market: Pubkey,
     pub user: Pubkey,
-    // TODO: might add something else too...
 }
 
 #[event]
 pub struct SettleOrderEvent {
+    pub market_symbol: String,
     pub taker: Pubkey,
     pub taker_order_id: u128,
     pub maker: Option<Pubkey>,

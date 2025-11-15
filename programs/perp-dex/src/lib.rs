@@ -7,25 +7,21 @@ mod events;
 mod helpers;
 mod instructions;
 mod state;
-use crate::accounts::initialize_market::InitializeMarket;
-use crate::accounts::match_order::MatchOrder;
 use crate::accounts::{
-    initialize_config::InitializeGlobalConfig, initialize_user::InitializeUser,
+    cancel_order::{CancelOrder, CancelOrderParams},
+    initialize_config::InitializeGlobalConfig,
+    initialize_market::InitializeMarket,
+    initialize_user::InitializeUser,
+    match_order::{MatchOrder, MatchOrderParams},
+    place_order::PlaceOrder,
+    settle_order::{SettleOrder, SettleOrderParams},
     user_deposit::UserDeposit,
 };
-use crate::{
-    accounts::place_order::PlaceOrder,
-    state::queue::{Side, Type},
-};
+use crate::state::queue::{Side, Type};
 
 declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
 pub mod perp_dex {
-    use crate::accounts::{
-        match_order::MatchOrderParams,
-        settle_order::{SettleOrder, SettleOrderParams},
-    };
-
     use super::*;
 
     pub fn initialize_global(
@@ -118,6 +114,10 @@ pub mod perp_dex {
         settle_order_params: SettleOrderParams,
     ) -> Result<()> {
         instructions::settle_order::handler(ctx, settle_order_params)
+    }
+
+    pub fn cancel_order(ctx: Context<CancelOrder>, params: CancelOrderParams) -> Result<()> {
+        instructions::cancel_order::handler(ctx, params)
     }
 
     // TODO: update market, only last oracle price and last oracle updated ts

@@ -67,21 +67,29 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
     };
 
     for (idx, price, qty, maker) in fills.iter() {
-        let maker_order_id = match order.side {
-            Side::Long => short_orderbook.node(*idx).order_id,
-            Side::Short => long_orderbook.node(*idx).order_id,
+        let (maker_order_id, maker_total_margin, maker_total_qty, maker_leverage) = match order.side
+        {
+            Side::Long => {
+                let node = short_orderbook.node(*idx);
+                (node.order_id, node.margin, node.qty, node.leverage)
+            }
+            Side::Short => {
+                let node = long_orderbook.node(*idx);
+                (node.order_id, node.margin, node.qty, node.leverage)
+            }
         };
 
-        let (maker_margin, maker_leverage) = match order.side {
-            Side::Long => (
-                short_orderbook.node(*idx).margin,
-                short_orderbook.node(*idx).leverage,
-            ),
-            Side::Short => (
-                long_orderbook.node(*idx).margin,
-                long_orderbook.node(*idx).leverage,
-            ),
-        };
+        let maker_margin_for_fill = (maker_total_margin as u128)
+            .checked_mul(*qty as u128)
+            .ok_or(ErrorCode::InvalidCalculation)?
+            .checked_div(maker_total_qty as u128)
+            .ok_or(ErrorCode::InvalidCalculation)? as u64;
+
+        let taker_margin_for_fill = (order.initial_margin as u128)
+            .checked_mul(*qty as u128)
+            .ok_or(ErrorCode::InvalidCalculation)?
+            .checked_div(position_size as u128)
+            .ok_or(ErrorCode::InvalidCalculation)? as u64;
 
         let maker_fully_filled = match order.side {
             Side::Long => short_orderbook.reduce_qty(*idx, *qty)?,
@@ -103,12 +111,12 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 price: *price,
                 qty: *qty,
                 side: order.side,
-                taker_margin: order.initial_margin,
+                taker_margin: taker_margin_for_fill,
                 taker_leverage: order.leverage,
                 taker_order_status: status,
                 maker_order_status: Some(maker_status),
                 order_type: order.order_type,
-                maker_margin: Some(maker_margin),
+                maker_margin: Some(maker_margin_for_fill),
                 maker_leverage: Some(maker_leverage),
             },
             &match_order_params._market_symbol,
@@ -152,6 +160,12 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
             }
             Type::Limit => {
                 let price = (order.order_id >> 64) as u64;
+                let remaining_margin = (order.initial_margin as u128)
+                    .checked_mul(remaining as u128)
+                    .ok_or(ErrorCode::InvalidCalculation)?
+                    .checked_div(position_size as u128)
+                    .ok_or(ErrorCode::InvalidCalculation)?
+                    as u64;
 
                 match order.side {
                     Side::Long => {
@@ -161,7 +175,7 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                         node.qty = remaining;
                         node.owner = order.owner;
                         node.order_id = order.order_id;
-                        node.margin = order.initial_margin;
+                        node.margin = remaining_margin;
                         node.leverage = order.leverage;
 
                         long_orderbook.insert_node(idx)?;
@@ -173,7 +187,7 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                         node.qty = remaining;
                         node.owner = order.owner;
                         node.order_id = order.order_id;
-                        node.margin = order.initial_margin;
+                        node.margin = remaining_margin;
                         node.leverage = order.leverage;
 
                         short_orderbook.insert_node(idx)?;
@@ -181,9 +195,10 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 }
 
                 msg!(
-                    "Added remaining {} to orderbook at price {}",
+                    "Added remaining {} to orderbook at price {} with {} margin",
                     remaining,
-                    price
+                    price,
+                    remaining_margin
                 );
             }
         }

@@ -538,12 +538,21 @@ impl ShortOrderbook {
 
         require!(filled_qty <= node.qty, ErrorCode::InvalidQuantity);
 
+        let original_qty = node.qty;
+        let original_margin = node.margin;
+
         node.qty -= filled_qty;
 
         if node.qty == 0 {
             self.remove_node(idx)?;
             Ok(true) // Status: Fuck yeah, Success!!!
         } else {
+            node.margin = (original_margin as u128)
+                .checked_mul(node.qty as u128)
+                .ok_or(ErrorCode::InvalidCalculation)?
+                .checked_div(original_qty as u128)
+                .ok_or(ErrorCode::InvalidCalculation)? as u64;
+
             Ok(false) // Status: Partially filled :(
         }
     }

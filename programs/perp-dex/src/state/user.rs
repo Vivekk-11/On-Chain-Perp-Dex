@@ -43,4 +43,5 @@ pub enum OrderStatus {
     PartialFill,
     Pending,
     Failed,
+    Cancelled,
 }

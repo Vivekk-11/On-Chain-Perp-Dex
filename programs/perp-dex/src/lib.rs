@@ -44,6 +44,8 @@ pub mod perp_dex {
         )
     }
 
+    // should we add an update global config instruction too?
+
     pub fn initialize_user(ctx: Context<InitializeUser>, name: String) -> Result<()> {
         instructions::initialize_user::handler(ctx, name)
     }

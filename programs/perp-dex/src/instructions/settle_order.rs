@@ -5,7 +5,7 @@ use crate::helpers::positions::{
     handle_partial_close,
 };
 use crate::state::queue::{FillEvent, Side};
-use crate::state::user::{Order, Position, MAX_ORDERS_IN_POSITION};
+use crate::state::user::{Order, Position, User, MAX_ORDERS_IN_POSITION};
 use anchor_lang::prelude::*;
 use anchor_spl::associated_token::get_associated_token_address;
 
@@ -52,15 +52,32 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
     };
 
     let new_net_size = taker_positions.net_size + signed_qty;
+    let taker_account_info = ctx.accounts.taker.to_account_info();
 
     if taker_positions.net_size == 0 {
         msg!("Opening fresh position!");
-        handle_fresh_position(taker_positions, &fill_event)?;
+        handle_fresh_position(
+            taker_positions,
+            &fill_event,
+            ctx.accounts.token_program.to_account_info(),
+            ctx.accounts.margin_pool.to_account_info(),
+            ctx.accounts.taker_ata.to_account_info(),
+            &mut ctx.accounts.taker,
+            taker_account_info,
+        )?;
     } else if (taker_positions.net_size > 0 && signed_qty > 0)
         || (taker_positions.net_size < 0 && signed_qty < 0)
     {
         msg!("Adding to the existing position!");
-        handle_add_to_position(taker_positions, &fill_event)?;
+        handle_add_to_position(
+            taker_positions,
+            &fill_event,
+            ctx.accounts.token_program.to_account_info(),
+            ctx.accounts.margin_pool.to_account_info(),
+            ctx.accounts.taker_ata.to_account_info(),
+            &mut ctx.accounts.taker,
+            taker_account_info
+        )?;
     } else if (taker_positions.net_size > 0 && signed_qty < 0 && new_net_size > 0)
         || (taker_positions.net_size < 0 && signed_qty > 0 && new_net_size < 0)
     {
@@ -72,6 +89,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
             ctx.accounts.global_config.to_account_info(),
             ctx.accounts.margin_pool.to_account_info(),
             ctx.accounts.insurance_fund.clone(),
+            &mut ctx.accounts.taker,
             ctx.accounts.taker_ata.to_account_info(),
             ctx.bumps.global_config,
         )?;
@@ -84,6 +102,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
             ctx.accounts.global_config.to_account_info(),
             ctx.accounts.margin_pool.to_account_info(),
             ctx.accounts.insurance_fund.clone(),
+            &mut ctx.accounts.taker,
             ctx.accounts.taker_ata.to_account_info(),
             ctx.bumps.global_config,
         )?;
@@ -96,8 +115,10 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
             ctx.accounts.global_config.to_account_info(),
             ctx.accounts.margin_pool.to_account_info(),
             ctx.accounts.insurance_fund.clone(),
+            &mut ctx.accounts.taker,
             ctx.accounts.taker_ata.to_account_info(),
             ctx.bumps.global_config,
+            taker_account_info
         )?;
     }
 
@@ -173,14 +194,37 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
 
             let maker_new_net_size = maker_position.net_size + maker_signed_qty;
 
+            let maker_account_info = ctx.accounts.maker.to_account_info();
+            let maker_data = maker_account_info.try_borrow_data()?;
+
+            // Deserialize the User account (skip the 8-byte discriminator)
+            let mut maker_user: User = User::try_deserialize(&mut &maker_data[8..])?;
+            drop(maker_data);
+
             if maker_position.net_size == 0 {
                 msg!("Maker: Opening fresh position!");
-                handle_fresh_position(&mut maker_position, &maker_fill_event)?;
+                handle_fresh_position(
+                    &mut maker_position,
+                    &maker_fill_event,
+                    ctx.accounts.token_program.to_account_info(),
+                    ctx.accounts.margin_pool.to_account_info(),
+                    maker_ata_info,
+                    &mut maker_user,
+                    ctx.accounts.maker.to_account_info(),
+                )?;
             } else if (maker_position.net_size > 0 && maker_signed_qty > 0)
                 || (maker_position.net_size < 0 && maker_signed_qty < 0)
             {
                 msg!("Maker: Adding to position!");
-                handle_add_to_position(&mut maker_position, &maker_fill_event)?;
+                handle_add_to_position(
+                    &mut maker_position,
+                    &maker_fill_event,
+                    ctx.accounts.token_program.to_account_info(),
+                    ctx.accounts.margin_pool.to_account_info(),
+                    maker_ata_info,
+                    &mut maker_user,
+                    ctx.accounts.maker.to_account_info(),
+                )?;
             } else if (maker_position.net_size > 0
                 && maker_signed_qty < 0
                 && maker_new_net_size > 0)
@@ -194,6 +238,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
                     ctx.accounts.global_config.to_account_info(),
                     ctx.accounts.margin_pool.to_account_info(),
                     ctx.accounts.insurance_fund.clone(),
+                    &mut maker_user,
                     maker_ata_info,
                     ctx.bumps.global_config,
                 )?;
@@ -206,6 +251,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
                     ctx.accounts.global_config.to_account_info(),
                     ctx.accounts.margin_pool.to_account_info(),
                     ctx.accounts.insurance_fund.clone(),
+                    &mut maker_user,
                     maker_ata_info,
                     ctx.bumps.global_config,
                 )?;
@@ -218,13 +264,19 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
                     ctx.accounts.global_config.to_account_info(),
                     ctx.accounts.margin_pool.to_account_info(),
                     ctx.accounts.insurance_fund.clone(),
+                    &mut maker_user,
                     maker_ata_info,
                     ctx.bumps.global_config,
+                    ctx.accounts.maker.to_account_info(),
                 )?;
             }
 
             let mut writer = &mut data[8..];
             maker_position.try_serialize(&mut writer)?;
+
+            let mut maker_account_data = ctx.accounts.maker.try_borrow_mut_data()?;
+            let mut writer = &mut maker_account_data[8..];
+            maker_user.try_serialize(&mut writer)?;
         }
     }
 

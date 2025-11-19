@@ -46,4 +46,10 @@ pub enum ErrorCode {
 
     #[msg("Insurance fund doesn't have enough balance!")]
     InsufficientInsurance,
+
+    #[msg("User didn't have enough locked balance!")]
+    InsufficientLockedBalance,
+
+    #[msg("Invalid Maker!")]
+    InvalidMaker,
 }

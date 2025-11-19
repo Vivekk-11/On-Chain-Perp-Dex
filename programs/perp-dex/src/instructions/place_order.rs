@@ -5,10 +5,7 @@ use crate::{
     state::queue::{RequestItem, Side, Type},
 };
 use anchor_lang::prelude::*;
-use anchor_spl::{
-    associated_token::get_associated_token_address,
-    token::{transfer, Transfer},
-};
+use anchor_spl::associated_token::get_associated_token_address;
 
 pub fn handler(
     ctx: Context<PlaceOrder>,
@@ -24,6 +21,7 @@ pub fn handler(
     let request_queue = &mut ctx.accounts.request_queue;
 
     // TODO: check tick size, step size and min order notional!
+    // TODO: re-think about should we just lock the margin (and cut the margin from the balance) or not!
 
     let expected_ata = get_associated_token_address(&ctx.accounts.token_mint.key(), &user.key());
 
@@ -79,18 +77,7 @@ pub fn handler(
     request_queue.header.count += 1;
     request_queue.header.next_sequence_number += 1;
 
-    let transfer_accounts = Transfer {
-        from: ctx.accounts.user_ata.to_account_info(),
-        to: ctx.accounts.margin_pool.to_account_info(),
-        authority: user.to_account_info(),
-    };
-
-    let cpi_ctx = CpiContext::new(
-        ctx.accounts.token_program.to_account_info(),
-        transfer_accounts,
-    );
-
-    transfer(cpi_ctx, margin)?;
+    user.locked_balance += margin;
     user.balance -= margin;
 
     emit!(PlaceOrderEvent {

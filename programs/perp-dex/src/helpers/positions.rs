@@ -1,4 +1,5 @@
 use crate::errors::ErrorCode;
+use crate::state::user::User;
 use crate::state::{
     queue::{FillEvent, Side},
     user::Position,
@@ -9,7 +10,15 @@ use anchor_spl::token::{transfer, TokenAccount, Transfer};
 // TODO: calculate fee and add to the fee_vault!
 // TODO: Add price precision
 
-pub fn handle_fresh_position(position: &mut Position, fill_event: &FillEvent) -> Result<()> {
+pub fn handle_fresh_position<'a>(
+    position: &mut Position,
+    fill_event: &FillEvent,
+    token_program: AccountInfo<'a>,
+    margin_pool: AccountInfo<'a>,
+    taker_ata: AccountInfo<'a>,
+    taker: &mut User,
+    taker_account_info: AccountInfo<'a>,
+) -> Result<()> {
     let signed_qty = match fill_event.side {
         Side::Long => fill_event.qty as i64,
         Side::Short => -(fill_event.qty as i64),
@@ -18,6 +27,23 @@ pub fn handle_fresh_position(position: &mut Position, fill_event: &FillEvent) ->
     position.average_entry_price = fill_event.price;
     position.net_size = signed_qty;
     position.total_margin = fill_event.taker_margin;
+
+    let transfer_amount = fill_event.taker_margin;
+
+    let transfer_accounts = Transfer {
+        from: taker_ata.to_account_info(),
+        to: margin_pool.to_account_info(),
+        authority: taker_account_info,
+    };
+
+    let cpi_ctx = CpiContext::new(token_program.to_account_info(), transfer_accounts);
+
+    transfer(cpi_ctx, transfer_amount)?;
+
+    taker.locked_balance = taker
+        .locked_balance
+        .checked_sub(transfer_amount)
+        .ok_or(ErrorCode::InvalidCalculation)?;
 
     msg!(
         "Fresh position opened: net_size={}, entry_price={}",
@@ -28,7 +54,15 @@ pub fn handle_fresh_position(position: &mut Position, fill_event: &FillEvent) ->
     Ok(())
 }
 
-pub fn handle_add_to_position(position: &mut Position, fill_event: &FillEvent) -> Result<()> {
+pub fn handle_add_to_position<'a>(
+    position: &mut Position,
+    fill_event: &FillEvent,
+    token_program: AccountInfo<'a>,
+    margin_pool: AccountInfo<'a>,
+    taker_ata: AccountInfo<'a>,
+    taker: &mut User,
+    taker_account_info: AccountInfo<'a>,
+) -> Result<()> {
     let old_size = position.net_size.abs() as u64;
     let new_qty = fill_event.qty;
     let new_price = fill_event.price;
@@ -62,15 +96,33 @@ pub fn handle_add_to_position(position: &mut Position, fill_event: &FillEvent) -
         .checked_add(signed_qty)
         .ok_or(ErrorCode::InvalidCalculation)?;
 
+    let transfer_amount = fill_event.taker_margin;
+
     position.total_margin = position
         .total_margin
-        .checked_add(fill_event.taker_margin)
+        .checked_add(transfer_amount)
+        .ok_or(ErrorCode::InvalidCalculation)?;
+
+    let transfer_accounts = Transfer {
+        from: taker_ata.to_account_info(),
+        to: margin_pool.to_account_info(),
+        authority: taker_account_info,
+    };
+
+    let cpi_ctx = CpiContext::new(token_program.to_account_info(), transfer_accounts);
+
+    transfer(cpi_ctx, transfer_amount)?;
+
+    taker.locked_balance = taker
+        .locked_balance
+        .checked_sub(transfer_amount)
         .ok_or(ErrorCode::InvalidCalculation)?;
 
     msg!(
-        "Added to position: new_net_size={}, new_avg_price={}",
+        "Added to position: new_net_size={}, new_avg_price={}, margin transferred={}",
         position.net_size,
-        position.average_entry_price
+        position.average_entry_price,
+        transfer_amount
     );
 
     Ok(())
@@ -83,6 +135,7 @@ pub fn handle_partial_close<'a>(
     global_config: AccountInfo<'a>,
     margin_pool: AccountInfo<'a>,
     insurance_fund: Account<'a, TokenAccount>,
+    taker: &mut User,
     taker_ata: AccountInfo<'a>,
     global_config_bump: u8,
 ) -> Result<()> {
@@ -173,6 +226,20 @@ pub fn handle_partial_close<'a>(
         )?;
     }
 
+    let margin_to_unlock: u64 = margin_to_release
+        .try_into()
+        .map_err(|_| ErrorCode::InvalidCalculation)?;
+
+    taker.locked_balance = taker
+        .locked_balance
+        .checked_sub(margin_to_unlock)
+        .ok_or(ErrorCode::InvalidCalculation)?;
+
+    taker.balance = taker
+        .balance
+        .checked_add(margin_to_unlock)
+        .ok_or(ErrorCode::InvalidCalculation)?;
+
     msg!("Partial close PnL: {}", pnl);
 
     position.total_margin = (position.total_margin as i128)
@@ -193,6 +260,7 @@ pub fn handle_full_close<'a>(
     global_config: AccountInfo<'a>,
     margin_pool: AccountInfo<'a>,
     insurance_fund: Account<'a, TokenAccount>,
+    taker: &mut User,
     taker_ata: AccountInfo<'a>,
     global_config_bump: u8,
 ) -> Result<()> {
@@ -261,6 +329,20 @@ pub fn handle_full_close<'a>(
         )?;
     }
 
+    let margin_to_unlock: u64 = original_total_margin
+        .try_into()
+        .map_err(|_| ErrorCode::InvalidCalculation)?;
+
+    taker.locked_balance = taker
+        .locked_balance
+        .checked_sub(margin_to_unlock)
+        .ok_or(ErrorCode::InvalidCalculation)?;
+
+    taker.balance = taker
+        .balance
+        .checked_add(margin_to_unlock)
+        .ok_or(ErrorCode::InvalidCalculation)?;
+
     msg!("Full close PnL: {}", pnl);
 
     position.net_size = 0;
@@ -279,8 +361,10 @@ pub fn handle_close_and_flip<'a>(
     global_config: AccountInfo<'a>,
     margin_pool: AccountInfo<'a>,
     insurance_fund: Account<'a, TokenAccount>,
+    taker: &mut User,
     taker_ata: AccountInfo<'a>,
     global_config_bump: u8,
+    taker_account_info: AccountInfo<'a>,
 ) -> Result<()> {
     require!(position.net_size != 0, ErrorCode::InvalidCalculation);
 
@@ -302,6 +386,32 @@ pub fn handle_close_and_flip<'a>(
     let total_margin_deposited = fill_event.taker_margin as i128;
     let margin_for_closing = (total_margin_deposited * closing_qty) / total_qty;
     let margin_for_opening = total_margin_deposited - margin_for_closing;
+    let total_margin_deposited_u64: u64 = total_margin_deposited
+        .try_into()
+        .map_err(|_| ErrorCode::InvalidCalculation)?;
+
+    require!(
+        taker.locked_balance >= total_margin_deposited_u64,
+        ErrorCode::InsufficientLockedBalance
+    );
+
+    taker.locked_balance = taker
+        .locked_balance
+        .checked_sub(total_margin_deposited_u64)
+        .ok_or(ErrorCode::InvalidCalculation)?;
+
+    if margin_for_opening > 0 {
+        let margin_open_u64: u64 = margin_for_opening
+            .try_into()
+            .map_err(|_| ErrorCode::InvalidCalculation)?;
+        let transfer_accounts = Transfer {
+            from: taker_ata.to_account_info(),
+            to: margin_pool.to_account_info(),
+            authority: taker_account_info,
+        };
+        let cpi_ctx = CpiContext::new(token_program.to_account_info(), transfer_accounts);
+        transfer(cpi_ctx, margin_open_u64)?;
+    }
 
     let pnl: i128 = if original_signed > 0 {
         fill_price
@@ -354,6 +464,17 @@ pub fn handle_close_and_flip<'a>(
             global_config_bump,
             debt,
         )?;
+    }
+
+    if margin_for_closing > 0 {
+        let margin_closing_u64: u64 = margin_for_closing
+            .try_into()
+            .map_err(|_| ErrorCode::InvalidCalculation)?;
+
+        taker.balance = taker
+            .balance
+            .checked_add(margin_closing_u64)
+            .ok_or(ErrorCode::InvalidCalculation)?;
     }
 
     msg!("Close and flip - PnL from closing: {}", pnl);

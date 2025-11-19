@@ -11,7 +11,7 @@ pub fn handler(ctx: Context<CancelOrder>, params: CancelOrderParams) -> Result<(
     let short_orderbook = &mut ctx.accounts.short_orderbook;
     let long_orderbook = &mut ctx.accounts.long_orderbook;
     let user_positions = &mut ctx.accounts.user_positions;
-    let user = &ctx.accounts.user;
+    let user = &mut ctx.accounts.user;
 
     let (order_idx, user_margin) = match params.side {
         Side::Long => {
@@ -54,6 +54,15 @@ pub fn handler(ctx: Context<CancelOrder>, params: CancelOrderParams) -> Result<(
     );
 
     transfer(cpi_ctx, user_margin)?;
+
+    user.locked_balance = user
+        .locked_balance
+        .checked_sub(user_margin)
+        .ok_or(ErrorCode::InvalidCalculation)?;
+    user.balance = user
+        .balance
+        .checked_add(user_margin)
+        .ok_or(ErrorCode::InvalidCalculation)?;
 
     match params.side {
         Side::Long => long_orderbook.remove_node(order_idx)?,

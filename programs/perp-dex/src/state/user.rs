@@ -10,6 +10,7 @@ pub struct User {
     pub name: String,
     pub user_ata: Pubkey,
     pub balance: u64,
+    pub locked_balance: u64,
 }
 
 #[account]

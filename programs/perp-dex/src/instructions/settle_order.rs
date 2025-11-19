@@ -174,6 +174,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
                 maker_order_id: Some(fill_event.taker_order_id),
                 maker_margin: Some(fill_event.taker_margin),
                 maker_order_status: Some(fill_event.taker_order_status),
+                market_symbol: fill_event.market_symbol
             };
 
             let maker_ata_info = ctx.accounts.maker_ata.to_account_info();

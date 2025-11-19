@@ -86,7 +86,7 @@ pub mod perp_dex {
         ctx: Context<PlaceOrder>,
         leverage: u64,
         margin: u64,
-        market_symbol: String,
+        market_symbol: u8,
         side: Side,
         order_type: Type,
         limit_price: Option<u64>,

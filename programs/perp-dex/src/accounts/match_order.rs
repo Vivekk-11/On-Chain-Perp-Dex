@@ -69,10 +69,10 @@ pub struct MatchOrder<'info> {
 }
 
 pub struct MatchOrderParams {
-    pub _market_symbol: String,
+    pub _market_symbol: u8,
     pub _user_pubkey: Pubkey,
     pub order_id: u128,
     pub side: Side,
     pub position_size: u128,
-    pub ts: i64,
+    pub ts: u64,
 }

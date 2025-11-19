@@ -48,6 +48,8 @@ pub struct RequestItem {
     pub initial_margin: u64,
     pub leverage: u64,
     pub owner: Pubkey,
+    pub market_symbol: u8,
+    pub ts: u64
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, InitSpace)]
@@ -66,6 +68,7 @@ pub struct FillEvent {
     pub maker_order_status: Option<OrderStatus>,
     pub maker_margin: Option<u64>,
     pub maker_leverage: Option<u64>,
+    pub market_symbol: u8,
 }
 
 #[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace)]
@@ -77,7 +80,7 @@ pub struct EventQueueHeader {
 }
 
 impl EventQueue {
-    pub fn add_fill(&mut self, fill_event: FillEvent, market_symbol: &str) -> Result<()> {
+    pub fn add_fill(&mut self, fill_event: FillEvent, market_symbol: &u8) -> Result<()> {
         require!(
             self.header.count < self.header.capacity,
             ErrorCode::EventQueueIsFull

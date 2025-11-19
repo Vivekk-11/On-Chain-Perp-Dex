@@ -108,5 +108,4 @@ pub struct SettleOrderParams {
     pub side: Side,
     pub taker_order_status: OrderStatus,
     pub maker_order_status: Option<OrderStatus>,
-    pub is_close_position: bool,
 }

@@ -11,7 +11,7 @@ pub fn handler(
     ctx: Context<PlaceOrder>,
     leverage: u64,
     margin: u64,
-    _market_symbol: String,
+    market_symbol: u8,
     limit_price: Option<u64>,
     side: Side,
     order_type: Type,
@@ -54,6 +54,9 @@ pub fn handler(
         Type::Market => seq as u128,
     };
 
+    let clock = Clock::get()?;
+    let ts =  clock.epoch;
+
     let request_item = RequestItem {
         owner: user.key(),
         initial_margin: margin,
@@ -61,6 +64,8 @@ pub fn handler(
         side,
         order_type,
         leverage,
+        market_symbol,
+        ts
     };
 
     let tail_index = request_queue.header.tail as usize;

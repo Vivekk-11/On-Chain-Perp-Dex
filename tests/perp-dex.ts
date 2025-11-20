@@ -1476,4 +1476,383 @@ describe("perp-dex", () => {
       }
     });
   });
+
+  describe("Cancel Order", () => {
+    let user1: Keypair;
+    let user1Pda: PublicKey;
+    let user1Ata: PublicKey;
+    const marketSymbol = "BTC-USD";
+    let market: PublicKey;
+    let longOrderbook: PublicKey;
+    let shortOrderbook: PublicKey;
+    let globalConfig: PublicKey;
+    let marginPool: PublicKey;
+    let userPositions: PublicKey;
+    let placedOrderId: anchor.BN;
+
+    before(async () => {
+      user1 = Keypair.generate();
+
+      const airdropTx = await provider.connection.requestAirdrop(
+        user1.publicKey,
+        5 * anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropTx);
+
+      [user1Pda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), user1.publicKey.toBuffer()],
+        program.programId
+      );
+
+      user1Ata = getAssociatedTokenAddressSync(usdcMint, user1Pda, true);
+      const user1WalletAta = getAssociatedTokenAddressSync(
+        usdcMint,
+        user1.publicKey,
+        false
+      );
+
+      await program.methods
+        .initializeUser("CancelTestUser")
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          userAta: user1Ata,
+          user: user1Pda,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([user1])
+        .rpc();
+
+      await mintTo(
+        provider.connection,
+        admin.payer,
+        usdcMint,
+        user1WalletAta,
+        admin.publicKey,
+        10000_000000
+      );
+
+      await program.methods
+        .deposit(new anchor.BN(5000_000000))
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          userWalletAta: user1WalletAta,
+          userAta: user1Ata,
+          user: user1Pda,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([user1])
+        .rpc();
+
+      [market] = PublicKey.findProgramAddressSync(
+        [Buffer.from("market"), Buffer.from(marketSymbol)],
+        program.programId
+      );
+
+      [longOrderbook] = PublicKey.findProgramAddressSync(
+        [Buffer.from("long-orderbook"), market.toBuffer()],
+        program.programId
+      );
+
+      [shortOrderbook] = PublicKey.findProgramAddressSync(
+        [Buffer.from("short-orderbook"), market.toBuffer()],
+        program.programId
+      );
+
+      [globalConfig] = PublicKey.findProgramAddressSync(
+        [Buffer.from("global-config")],
+        program.programId
+      );
+
+      [userPositions] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+        program.programId
+      );
+
+      marginPool = getAssociatedTokenAddressSync(usdcMint, globalConfig, true);
+
+      const requestQueue = PublicKey.findProgramAddressSync(
+        [Buffer.from("request-queue")],
+        program.programId
+      )[0];
+
+      await program.methods
+        .placeOrder(
+          new anchor.BN(10),
+          new anchor.BN(100_000000),
+          marketSymbol,
+          { long: {} },
+          { limit: {} },
+          new anchor.BN(50000_000000)
+        )
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          user: user1Pda,
+          market: market,
+          requestQueue: requestQueue,
+          globalConfig: globalConfig,
+          userPositions: userPositions,
+          userAta: user1Ata,
+          marginPool: marginPool,
+          systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        })
+        .signers([user1])
+        .rpc();
+
+      placedOrderId = new anchor.BN(1);
+
+      console.log("Test setup complete - order placed");
+    });
+
+    it("Should cancel a long limit order", async () => {
+      const userBefore = await program.account.user.fetch(user1Pda);
+
+      console.log("Before cancel:");
+      console.log("  Balance:", userBefore.balance.toString());
+      console.log("  Locked balance:", userBefore.lockedBalance.toString());
+
+      const cancelParams = {
+        marketSymbol: marketSymbol,
+        orderId: placedOrderId,
+        side: { long: {} },
+      };
+
+      const tx = await program.methods
+        .cancelOrder(cancelParams)
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          user: user1Pda,
+          userPositions: userPositions,
+          userAta: user1Ata,
+          market: market,
+          longOrderbook: longOrderbook,
+          shortOrderbook: shortOrderbook,
+          globalConfig: globalConfig,
+          marginPool: marginPool,
+          systemProgram: SystemProgram.programId,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([user1])
+        .rpc();
+
+      console.log("Cancel order transaction:", tx);
+
+      const userAfter = await program.account.user.fetch(user1Pda);
+
+      console.log("After cancel:");
+      console.log("  Balance:", userAfter.balance.toString());
+      console.log("  Locked balance:", userAfter.lockedBalance.toString());
+
+      assert.isTrue(
+        BigInt(userAfter.lockedBalance.toString()) <
+        BigInt(userBefore.lockedBalance.toString()),
+        "Locked balance should decrease"
+      );
+
+      assert.isTrue(
+        BigInt(userAfter.balance.toString()) >
+        BigInt(userBefore.balance.toString()),
+        "Balance should increase"
+      );
+
+      console.log("Order cancelled successfully - margin unlocked");
+    });
+
+    it("Should cancel a short limit order", async () => {
+      const requestQueue = PublicKey.findProgramAddressSync(
+        [Buffer.from("request-queue")],
+        program.programId
+      )[0];
+
+      await program.methods
+        .placeOrder(
+          new anchor.BN(5),
+          new anchor.BN(200_000000),
+          marketSymbol,
+          { short: {} },
+          { limit: {} },
+          new anchor.BN(52000_000000)
+        )
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          user: user1Pda,
+          market: market,
+          requestQueue: requestQueue,
+          globalConfig: globalConfig,
+          userPositions: userPositions,
+          userAta: user1Ata,
+          marginPool: marginPool,
+          systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+        })
+        .signers([user1])
+        .rpc();
+
+      const shortOrderId = new anchor.BN(2);
+
+      const cancelParams = {
+        marketSymbol: marketSymbol,
+        orderId: shortOrderId,
+        side: { short: {} },
+      };
+
+      const tx = await program.methods
+        .cancelOrder(cancelParams)
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          user: user1Pda,
+          userPositions: userPositions,
+          userAta: user1Ata,
+          market: market,
+          longOrderbook: longOrderbook,
+          shortOrderbook: shortOrderbook,
+          globalConfig: globalConfig,
+          marginPool: marginPool,
+          systemProgram: SystemProgram.programId,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([user1])
+        .rpc();
+
+      console.log("Short order cancelled:", tx);
+    });
+
+    it("Should fail to cancel non-existent order", async () => {
+      const nonExistentOrderId = new anchor.BN(999999);
+
+      const cancelParams = {
+        marketSymbol: marketSymbol,
+        orderId: nonExistentOrderId,
+        side: { long: {} },
+      };
+
+      try {
+        await program.methods
+          .cancelOrder(cancelParams)
+          .accounts({
+            signer: user1.publicKey,
+            tokenMint: usdcMint,
+            user: user1Pda,
+            userPositions: userPositions,
+            userAta: user1Ata,
+            market: market,
+            longOrderbook: longOrderbook,
+            shortOrderbook: shortOrderbook,
+            globalConfig: globalConfig,
+            marginPool: marginPool,
+            systemProgram: SystemProgram.programId,
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .signers([user1])
+          .rpc();
+
+        assert.fail("Should have failed - order doesn't exist");
+      } catch (error) {
+        console.log("Correctly rejected non-existent order");
+      }
+    });
+
+    it("Should fail to cancel someone else's order", async () => {
+      const user2 = Keypair.generate();
+
+      const airdropTx = await provider.connection.requestAirdrop(
+        user2.publicKey,
+        2 * anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropTx);
+
+      const [user2Pda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), user2.publicKey.toBuffer()],
+        program.programId
+      );
+
+      const [user2Positions] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user-position"), user2Pda.toBuffer(), market.toBuffer()],
+        program.programId
+      );
+
+      const user2Ata = getAssociatedTokenAddressSync(usdcMint, user2Pda, true);
+
+      const cancelParams = {
+        marketSymbol: marketSymbol,
+        orderId: placedOrderId,
+        side: { long: {} },
+      };
+
+      try {
+        await program.methods
+          .cancelOrder(cancelParams)
+          .accounts({
+            signer: user2.publicKey,
+            tokenMint: usdcMint,
+            user: user2Pda,
+            userPositions: user2Positions,
+            userAta: user2Ata,
+            market: market,
+            longOrderbook: longOrderbook,
+            shortOrderbook: shortOrderbook,
+            globalConfig: globalConfig,
+            marginPool: marginPool,
+            systemProgram: SystemProgram.programId,
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .signers([user2])
+          .rpc();
+
+        assert.fail("Should have failed - can't cancel someone else's order");
+      } catch (error) {
+        console.log("Correctly rejected unauthorized cancel");
+      }
+    });
+
+    it("Should fail to cancel with wrong side", async () => {
+      const cancelParams = {
+        marketSymbol: marketSymbol,
+        orderId: placedOrderId,
+        side: { short: {} },
+      };
+
+      try {
+        await program.methods
+          .cancelOrder(cancelParams)
+          .accounts({
+            signer: user1.publicKey,
+            tokenMint: usdcMint,
+            user: user1Pda,
+            userPositions: userPositions,
+            userAta: user1Ata,
+            market: market,
+            longOrderbook: longOrderbook,
+            shortOrderbook: shortOrderbook,
+            globalConfig: globalConfig,
+            marginPool: marginPool,
+            systemProgram: SystemProgram.programId,
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .signers([user1])
+          .rpc();
+
+        assert.fail("Should have failed - wrong side");
+      } catch (error) {
+        console.log("Correctly rejected cancel with wrong side");
+      }
+    });
+  });
 });

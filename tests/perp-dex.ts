@@ -455,293 +455,268 @@ describe("perp-dex", () => {
         });
       });
 
-    //   describe("Initialize User", () => {
-    //     let user1: Keypair;
-    //     let user2: Keypair;
+      describe("Initialize User", () => {
+        let user1: Keypair;
+        let user2: Keypair;
 
-    //     before(async () => {
-    //       user1 = Keypair.generate();
-    //       user2 = Keypair.generate();
+        before(async () => {
+          user1 = Keypair.generate();
+          user2 = Keypair.generate();
 
-    //       const airdropTx1 = await provider.connection.requestAirdrop(
-    //         user1.publicKey,
-    //         2 * anchor.web3.LAMPORTS_PER_SOL
-    //       );
-    //       await provider.connection.confirmTransaction(airdropTx1);
+          const airdropTx1 = await provider.connection.requestAirdrop(
+            user1.publicKey,
+            2 * anchor.web3.LAMPORTS_PER_SOL
+          );
+          await provider.connection.confirmTransaction(airdropTx1);
 
-    //       const airdropTx2 = await provider.connection.requestAirdrop(
-    //         user2.publicKey,
-    //         2 * anchor.web3.LAMPORTS_PER_SOL
-    //       );
-    //       await provider.connection.confirmTransaction(airdropTx2);
+          const airdropTx2 = await provider.connection.requestAirdrop(
+            user2.publicKey,
+            2 * anchor.web3.LAMPORTS_PER_SOL
+          );
+          await provider.connection.confirmTransaction(airdropTx2);
 
-    //       console.log("User 1:", user1.publicKey.toBase58());
-    //       console.log("User 2:", user2.publicKey.toBase58());
-    //     });
+          console.log("User 1:", user1.publicKey.toBase58());
+          console.log("User 2:", user2.publicKey.toBase58());
+        });
 
-    //     it("Should initialize first user with name", async () => {
-    //       const userName = "Alice";
+        it("Should initialize first user with name", async () => {
+          const userName = "Alice";
 
-    //       const [userPda] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user"), user1.publicKey.toBuffer()],
-    //         program.programId
-    //       );
+          const [userPda] = PublicKey.findProgramAddressSync(
+            [Buffer.from("user"), user1.publicKey.toBuffer()],
+            program.programId
+          );
 
-    //       const userAta = getAssociatedTokenAddressSync(
-    //         usdcMint,
-    //         userPda,
-    //         true
-    //       );
+          const userAta = getAssociatedTokenAddressSync(
+            usdcMint,
+            userPda,
+            true
+          );
 
-    //       console.log("User PDA:", userPda.toBase58());
-    //       console.log("User ATA:", userAta.toBase58());
+          console.log("User PDA:", userPda.toBase58());
+          console.log("User ATA:", userAta.toBase58());
 
-    //       const tx = await program.methods
-    //         .initializeUser(userName)
-    //         .accounts({
-    //           signer: user1.publicKey,
-    //           tokenMint: usdcMint,
-    //           userAta: userAta,
-    //           user: userPda,
-    //           tokenProgram: TOKEN_PROGRAM_ID,
-    //           associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //           systemProgram: SystemProgram.programId,
-    //         })
-    //         .signers([user1])
-    //         .rpc();
+          const tx = await program.methods
+            .initializeUser(userName)
+            .accounts({
+              signer: user1.publicKey,
+              tokenMint: usdcMint,
+            })
+            .signers([user1])
+            .rpc();
 
-    //       console.log("Initialize user transaction:", tx);
+          console.log("Initialize user transaction:", tx);
 
-    //       const userAccount = await program.account.user.fetch(userPda);
+          const userAccount = await program.account.user.fetch(userPda);
 
-    //       assert.equal(
-    //         userAccount.owner.toBase58(),
-    //         user1.publicKey.toBase58(),
-    //         "User owner should match signer"
-    //       );
+          assert.equal(
+            userAccount.owner.toBase58(),
+            user1.publicKey.toBase58(),
+            "User owner should match signer"
+          );
 
-    //       assert.equal(
-    //         userAccount.name,
-    //         userName,
-    //         "User name should match"
-    //       );
+          assert.equal(
+            userAccount.name,
+            userName,
+            "User name should match"
+          );
 
-    //       assert.equal(
-    //         userAccount.balance.toString(),
-    //         "0",
-    //         "Initial balance should be 0"
-    //       );
+          assert.equal(
+            userAccount.balance.toString(),
+            "0",
+            "Initial balance should be 0"
+          );
 
-    //       assert.equal(
-    //         userAccount.lockedBalance.toString(),
-    //         "0",
-    //         "Initial locked balance should be 0"
-    //       );
+          assert.equal(
+            userAccount.lockedBalance.toString(),
+            "0",
+            "Initial locked balance should be 0"
+          );
 
-    //       console.log("User Account:", {
-    //         owner: userAccount.owner.toBase58(),
-    //         name: userAccount.name,
-    //         balance: userAccount.balance.toString(),
-    //         lockedBalance: userAccount.lockedBalance.toString(),
-    //       });
+          console.log("User Account:", {
+            owner: userAccount.owner.toBase58(),
+            name: userAccount.name,
+            balance: userAccount.balance.toString(),
+            lockedBalance: userAccount.lockedBalance.toString(),
+          });
 
-    //       const ataAccount = await getAccount(provider.connection, userAta);
+          const ataAccount = await getAccount(provider.connection, userAta);
 
-    //       assert.equal(
-    //         ataAccount.owner.toBase58(),
-    //         userPda.toBase58(),
-    //         "ATA owner should be user PDA"
-    //       );
+          assert.equal(
+            ataAccount.owner.toBase58(),
+            userPda.toBase58(),
+            "ATA owner should be user PDA"
+          );
 
-    //       assert.equal(
-    //         ataAccount.mint.toBase58(),
-    //         usdcMint.toBase58(),
-    //         "ATA mint should be USDC"
-    //       );
+          assert.equal(
+            ataAccount.mint.toBase58(),
+            usdcMint.toBase58(),
+            "ATA mint should be USDC"
+          );
 
-    //       assert.equal(
-    //         ataAccount.amount.toString(),
-    //         "0",
-    //         "Initial ATA balance should be 0"
-    //       );
+          assert.equal(
+            ataAccount.amount.toString(),
+            "0",
+            "Initial ATA balance should be 0"
+          );
 
-    //       console.log("User ATA created successfully");
-    //     });
+          console.log("User ATA created successfully");
+        });
 
-    //     it("Should initialize second user with different name", async () => {
-    //       const userName = "Bob";
+        it("Should initialize second user with different name", async () => {
+          const userName = "Bob";
 
-    //       const [userPda] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user"), user2.publicKey.toBuffer()],
-    //         program.programId
-    //       );
+          const [userPda] = PublicKey.findProgramAddressSync(
+            [Buffer.from("user"), user2.publicKey.toBuffer()],
+            program.programId
+          );
 
-    //       const userAta = getAssociatedTokenAddressSync(
-    //         usdcMint,
-    //         userPda,
-    //         true
-    //       );
+          const userAta = getAssociatedTokenAddressSync(
+            usdcMint,
+            userPda,
+            true
+          );
 
-    //       const tx = await program.methods
-    //         .initializeUser(userName)
-    //         .accounts({
-    //           signer: user2.publicKey,
-    //           tokenMint: usdcMint,
-    //           userAta: userAta,
-    //           user: userPda,
-    //           tokenProgram: TOKEN_PROGRAM_ID,
-    //           associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //           systemProgram: SystemProgram.programId,
-    //         })
-    //         .signers([user2])
-    //         .rpc();
+          const tx = await program.methods
+            .initializeUser(userName)
+            .accounts({
+              signer: user2.publicKey,
+              tokenMint: usdcMint,
+            })
+            .signers([user2])
+            .rpc();
 
-    //       console.log("Second user initialized:", tx);
+          console.log("Second user initialized:", tx);
 
-    //       const userAccount = await program.account.user.fetch(userPda);
+          const userAccount = await program.account.user.fetch(userPda);
 
-    //       assert.equal(userAccount.name, userName);
-    //       assert.equal(
-    //         userAccount.owner.toBase58(),
-    //         user2.publicKey.toBase58()
-    //       );
+          assert.equal(userAccount.name, userName);
+          assert.equal(
+            userAccount.owner.toBase58(),
+            user2.publicKey.toBase58()
+          );
 
-    //       console.log("User 2:", {
-    //         name: userAccount.name,
-    //         owner: userAccount.owner.toBase58(),
-    //       });
-    //     });
+          console.log("User 2:", {
+            name: userAccount.name,
+            owner: userAccount.owner.toBase58(),
+          });
+        });
 
-    //     it("Should fail to initialize same user twice", async () => {
-    //       const [userPda] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user"), user1.publicKey.toBuffer()],
-    //         program.programId
-    //       );
+        it("Should fail to initialize same user twice", async () => {
+          const [userPda] = PublicKey.findProgramAddressSync(
+            [Buffer.from("user"), user1.publicKey.toBuffer()],
+            program.programId
+          );
 
-    //       const userAta = getAssociatedTokenAddressSync(
-    //         usdcMint,
-    //         userPda,
-    //         true
-    //       );
+          const userAta = getAssociatedTokenAddressSync(
+            usdcMint,
+            userPda,
+            true
+          );
 
-    //       try {
-    //         await program.methods
-    //           .initializeUser("Alice Again")
-    //           .accounts({
-    //             signer: user1.publicKey,
-    //             tokenMint: usdcMint,
-    //             userAta: userAta,
-    //             user: userPda,
-    //             tokenProgram: TOKEN_PROGRAM_ID,
-    //             associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //             systemProgram: SystemProgram.programId,
-    //           })
-    //           .signers([user1])
-    //           .rpc();
+          try {
+            await program.methods
+              .initializeUser("Alice Again")
+              .accounts({
+                signer: user1.publicKey,
+                tokenMint: usdcMint,
+              })
+              .signers([user1])
+              .rpc();
 
-    //         assert.fail("Should have failed - user already exists");
-    //       } catch (error) {
-    //         assert.include(
-    //           error.message.toLowerCase(),
-    //           "already in use",
-    //           "Should fail with account already in use error"
-    //         );
-    //         console.log("Correctly rejected duplicate user initialization");
-    //       }
-    //     });
+            assert.fail("Should have failed - user already exists");
+          } catch (error) {
+            assert.include(
+              error.message.toLowerCase(),
+              "already in use",
+              "Should fail with account already in use error"
+            );
+            console.log("Correctly rejected duplicate user initialization");
+          }
+        });
 
-    //     it("Should initialize user with empty name", async () => {
-    //       const user3 = Keypair.generate();
+        it("Should initialize user with empty name", async () => {
+          const user3 = Keypair.generate();
 
-    //       const airdropTx = await provider.connection.requestAirdrop(
-    //         user3.publicKey,
-    //         2 * anchor.web3.LAMPORTS_PER_SOL
-    //       );
-    //       await provider.connection.confirmTransaction(airdropTx);
+          const airdropTx = await provider.connection.requestAirdrop(
+            user3.publicKey,
+            2 * anchor.web3.LAMPORTS_PER_SOL
+          );
+          await provider.connection.confirmTransaction(airdropTx);
 
-    //       const [userPda] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user"), user3.publicKey.toBuffer()],
-    //         program.programId
-    //       );
+          const [userPda] = PublicKey.findProgramAddressSync(
+            [Buffer.from("user"), user3.publicKey.toBuffer()],
+            program.programId
+          );
 
-    //       const userAta = getAssociatedTokenAddressSync(
-    //         usdcMint,
-    //         userPda,
-    //         true
-    //       );
+          const userAta = getAssociatedTokenAddressSync(
+            usdcMint,
+            userPda,
+            true
+          );
 
-    //       const tx = await program.methods
-    //         .initializeUser("")
-    //         .accounts({
-    //           signer: user3.publicKey,
-    //           tokenMint: usdcMint,
-    //           userAta: userAta,
-    //           user: userPda,
-    //           tokenProgram: TOKEN_PROGRAM_ID,
-    //           associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //           systemProgram: SystemProgram.programId,
-    //         })
-    //         .signers([user3])
-    //         .rpc();
+          const tx = await program.methods
+            .initializeUser("")
+            .accounts({
+              signer: user3.publicKey,
+              tokenMint: usdcMint,
+            })
+            .signers([user3])
+            .rpc();
 
-    //       console.log("User with empty name initialized:", tx);
+          console.log("User with empty name initialized:", tx);
 
-    //       const userAccount = await program.account.user.fetch(userPda);
-    //       assert.equal(userAccount.name, "");
-    //       console.log("Empty name accepted");
-    //     });
+          const userAccount = await program.account.user.fetch(userPda);
+          assert.equal(userAccount.name, "");
+          console.log("Empty name accepted");
+        });
 
-    //     it("Should initialize user with long name", async () => {
-    //       const user4 = Keypair.generate();
+        it("Should initialize user with long name", async () => {
+          const user4 = Keypair.generate();
 
-    //       const airdropTx = await provider.connection.requestAirdrop(
-    //         user4.publicKey,
-    //         2 * anchor.web3.LAMPORTS_PER_SOL
-    //       );
-    //       await provider.connection.confirmTransaction(airdropTx);
+          const airdropTx = await provider.connection.requestAirdrop(
+            user4.publicKey,
+            2 * anchor.web3.LAMPORTS_PER_SOL
+          );
+          await provider.connection.confirmTransaction(airdropTx);
 
-    //       const longName = "A".repeat(50);
+          const longName = "A".repeat(50);
 
-    //       const [userPda] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user"), user4.publicKey.toBuffer()],
-    //         program.programId
-    //       );
+          const [userPda] = PublicKey.findProgramAddressSync(
+            [Buffer.from("user"), user4.publicKey.toBuffer()],
+            program.programId
+          );
 
-    //       const userAta = getAssociatedTokenAddressSync(
-    //         usdcMint,
-    //         userPda,
-    //         true
-    //       );
+          const userAta = getAssociatedTokenAddressSync(
+            usdcMint,
+            userPda,
+            true
+          );
 
-    //       try {
-    //         const tx = await program.methods
-    //           .initializeUser(longName)
-    //           .accounts({
-    //             signer: user4.publicKey,
-    //             tokenMint: usdcMint,
-    //             userAta: userAta,
-    //             user: userPda,
-    //             tokenProgram: TOKEN_PROGRAM_ID,
-    //             associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //             systemProgram: SystemProgram.programId,
-    //           })
-    //           .signers([user4])
-    //           .rpc();
+          try {
+            const tx = await program.methods
+              .initializeUser(longName)
+              .accounts({
+                signer: user4.publicKey,
+                tokenMint: usdcMint,
+              })
+              .signers([user4])
+              .rpc();
 
-    //         console.log("Long name accepted:", tx);
+            console.log("Long name accepted:", tx);
 
-    //         const userAccount = await program.account.user.fetch(userPda);
-    //         assert.equal(userAccount.name.length, 50);
-    //       } catch (error) {
-    //         console.log("Long name rejected (if you have validation)");
-    //       }
-    //     });
+            const userAccount = await program.account.user.fetch(userPda);
+            assert.equal(userAccount.name.length, 50);
+          } catch (error) {
+            console.log("Long name rejected (if you have validation)");
+          }
+        });
 
-    //     after(() => {
-    //       console.log("User 1 (Alice):", user1.publicKey.toBase58());
-    //       console.log("User 2 (Bob):", user2.publicKey.toBase58());
-    //     });
-    //   });
+        after(() => {
+          console.log("User 1 (Alice):", user1.publicKey.toBase58());
+          console.log("User 2 (Bob):", user2.publicKey.toBase58());
+        });
+      });
 
     //   describe("User Deposit", () => {
     //     let user1: Keypair;

@@ -6,5 +6,6 @@ pub fn handler(ctx: Context<InitializeUser>, name: String) -> Result<()> {
     user.name = name;
     user.user_ata = ctx.accounts.user_ata.key();
     user.balance = 0;
+    user.owner = ctx.accounts.signer.key();
     Ok(())
 }

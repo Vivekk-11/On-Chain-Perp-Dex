@@ -12,6 +12,7 @@ pub struct User {
     pub user_ata: Pubkey,
     pub balance: u64,
     pub locked_balance: u64,
+    pub owner: Pubkey
 }
 
 #[repr(C, packed)]

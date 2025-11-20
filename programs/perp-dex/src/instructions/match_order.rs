@@ -118,18 +118,18 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 order_type: order.order_type,
                 maker_margin: Some(maker_margin_for_fill),
                 maker_leverage: Some(maker_leverage),
-                market_symbol: match_order_params._market_symbol
+                market_symbol: match_order_params._market_symbol,
             },
             &match_order_params._market_symbol,
         )?;
     }
-    
+
     if fills.is_empty() {
         let price = match order.order_type {
             Type::Limit => (order.order_id >> 64) as u64,
             Type::Market => 0,
         };
-        
+
         event_queue.add_fill(
             FillEvent {
                 taker: order.owner,
@@ -146,7 +146,7 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 order_type: order.order_type,
                 maker_leverage: None,
                 maker_margin: None,
-                market_symbol: match_order_params._market_symbol
+                market_symbol: match_order_params._market_symbol,
             },
             &match_order_params._market_symbol,
         )?;

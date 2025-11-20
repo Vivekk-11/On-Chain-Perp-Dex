@@ -49,7 +49,7 @@ pub struct RequestItem {
     pub leverage: u64,
     pub owner: Pubkey,
     pub market_symbol: u8,
-    pub ts: u64
+    pub ts: u64,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, InitSpace)]

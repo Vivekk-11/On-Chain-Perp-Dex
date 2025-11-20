@@ -55,7 +55,7 @@ pub fn handler(
     };
 
     let clock = Clock::get()?;
-    let ts =  clock.epoch;
+    let ts = clock.epoch;
 
     let request_item = RequestItem {
         owner: user.key(),
@@ -65,7 +65,7 @@ pub fn handler(
         order_type,
         leverage,
         market_symbol,
-        ts
+        ts,
     };
 
     let tail_index = request_queue.header.tail as usize;

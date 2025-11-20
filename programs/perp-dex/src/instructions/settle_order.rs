@@ -76,7 +76,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
             ctx.accounts.margin_pool.to_account_info(),
             ctx.accounts.taker_ata.to_account_info(),
             &mut ctx.accounts.taker,
-            taker_account_info
+            taker_account_info,
         )?;
     } else if (taker_positions.net_size > 0 && signed_qty < 0 && new_net_size > 0)
         || (taker_positions.net_size < 0 && signed_qty > 0 && new_net_size < 0)
@@ -118,7 +118,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
             &mut ctx.accounts.taker,
             ctx.accounts.taker_ata.to_account_info(),
             ctx.bumps.global_config,
-            taker_account_info
+            taker_account_info,
         )?;
     }
 
@@ -174,7 +174,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
                 maker_order_id: Some(fill_event.taker_order_id),
                 maker_margin: Some(fill_event.taker_margin),
                 maker_order_status: Some(fill_event.taker_order_status),
-                market_symbol: fill_event.market_symbol
+                market_symbol: fill_event.market_symbol,
             };
 
             let maker_ata_info = ctx.accounts.maker_ata.to_account_info();

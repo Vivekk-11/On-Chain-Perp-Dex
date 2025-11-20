@@ -17,38 +17,45 @@ pub struct InitializeGlobalConfig<'info> {
     pub token_mint: Account<'info, Mint>,
 
     #[account(
-        init_if_needed,
+        init,
         payer = admin,
-        associated_token::mint = token_mint,
-        associated_token::authority = global_config,
+        seeds = [b"global-config"],
+        bump,
+        space = 8 + GlobalConfig::INIT_SPACE
+    )]
+    pub global_config: Account<'info, GlobalConfig>,
+
+    #[account(
+        init,
+        payer = admin,
+        token::mint = token_mint,
+        token::authority = global_config,
+        seeds = [b"margin-pool", global_config.key().as_ref()],
+        bump
     )]
     pub margin_pool: Account<'info, TokenAccount>,
 
     #[account(
-        init_if_needed,
+        init,
         payer = admin,
-        associated_token::mint = token_mint,
-        associated_token::authority = global_config
+        token::mint = token_mint,
+        token::authority = global_config,
+        seeds = [b"insurance-fund", global_config.key().as_ref()],
+        bump
     )]
     pub insurance_fund: Account<'info, TokenAccount>,
 
     #[account(
-        init_if_needed,
+        init,
         payer = admin,
-        associated_token::mint = token_mint,
-        associated_token::authority = global_config
+        token::mint = token_mint,
+        token::authority = global_config,
+        seeds = [b"fee-vault", global_config.key().as_ref()],
+        bump
     )]
     pub fee_vault: Account<'info, TokenAccount>,
 
-    #[account(
-        init_if_needed,
-        payer = admin,
-        seeds = [b"global-config"],
-        bump,
-        space = GlobalConfig::INIT_SPACE
-    )]
-    pub global_config: Account<'info, GlobalConfig>,
-
+    // TODO: Maybe change from initializing to mutating? Cant create an account with huge bytes (more than 10 kb) from CPI!
     #[account(
         init,
         payer = admin,
@@ -58,6 +65,7 @@ pub struct InitializeGlobalConfig<'info> {
     )]
     pub request_queue: AccountLoader<'info, RequestQueue>,
 
+    // TODO: Maybe change from initializing to mutating? Cant create an account with huge bytes (more than 10 kb) from CPI!
     #[account(
         init,
         payer = admin,

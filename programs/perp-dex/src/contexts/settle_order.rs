@@ -46,11 +46,11 @@ pub struct SettleOrder<'info> {
     /// CHECK: Something
     #[account(mut)]
     pub maker: UncheckedAccount<'info>,
-    
+
     /// CHECK: Something
     #[account(mut)]
     pub maker_ata: UncheckedAccount<'info>,
-    
+
     /// CHECK: Something
     #[account(mut)]
     pub maker_positions: UncheckedAccount<'info>,

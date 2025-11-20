@@ -8,12 +8,12 @@ mod helpers;
 mod instructions;
 mod state;
 use contexts::cancel_order::*;
-use contexts::initialize_user::*;
 use contexts::initialize_config::*;
 use contexts::initialize_market::*;
-use contexts::settle_order::*;
-use contexts::place_order::*;
+use contexts::initialize_user::*;
 use contexts::match_order::*;
+use contexts::place_order::*;
+use contexts::settle_order::*;
 use contexts::user_deposit::*;
 
 use crate::state::queue::{Side, Type};

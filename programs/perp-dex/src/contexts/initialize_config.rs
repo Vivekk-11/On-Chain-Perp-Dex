@@ -9,7 +9,7 @@ use crate::state::{
     queue::{EventQueue, RequestQueue},
 };
 
-#[derive(Accounts)]
+#[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
 pub struct InitializeGlobalConfig<'info> {
     #[account(mut)]
     pub admin: Signer<'info>,

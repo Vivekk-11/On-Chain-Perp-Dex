@@ -11,7 +11,7 @@ use crate::state::{
     user::{Position, User},
 };
 
-#[derive(Accounts)]
+#[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
 #[instruction(market_symbol: String)]
 pub struct PlaceOrder<'info> {
     #[account(mut)]

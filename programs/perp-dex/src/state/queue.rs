@@ -4,20 +4,7 @@ use crate::state::{global_config::MAX_REQUEST_QUEUE, user::OrderStatus};
 use anchor_lang::prelude::*;
 use bytemuck::{Pod, Zeroable};
 
-#[account(zero_copy)]
-#[repr(C)]
-pub struct RequestQueue {
-    pub header: RequestQueueHeader,
-    pub items: [RequestItem; MAX_REQUEST_QUEUE],
-}
-
-#[account(zero_copy)]
-#[repr(C)]
-pub struct EventQueue {
-    pub header: EventQueueHeader,
-    pub items: [FillEvent; MAX_REQUEST_QUEUE],
-}
-
+#[zero_copy]
 #[repr(C)]
 pub struct RequestQueueHeader {
     pub next_sequence_number: u64,
@@ -27,32 +14,13 @@ pub struct RequestQueueHeader {
     pub capacity: u16,
 }
 
-unsafe impl Pod for RequestQueueHeader {}
-unsafe impl Zeroable for RequestQueueHeader {}
-
-impl Copy for RequestQueueHeader {}
-impl Clone for RequestQueueHeader {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
+#[zero_copy]
 #[repr(C)]
 pub struct EventQueueHeader {
     pub count: u16,
     pub head: u16,
     pub tail: u16,
     pub capacity: u16,
-}
-
-unsafe impl Pod for EventQueueHeader {}
-unsafe impl Zeroable for EventQueueHeader {}
-
-impl Copy for EventQueueHeader {}
-impl Clone for EventQueueHeader {
-    fn clone(&self) -> Self {
-        *self
-    }
 }
 
 #[derive(Clone, Copy, Default, AnchorSerialize, AnchorDeserialize)]
@@ -78,6 +46,7 @@ unsafe impl Pod for Type {}
 unsafe impl Zeroable for Type {}
 
 #[repr(C, packed)]
+#[zero_copy]
 pub struct RequestItem {
     pub order_id: u128,
     pub owner: Pubkey,
@@ -89,18 +58,8 @@ pub struct RequestItem {
     pub market_symbol: u8,
 }
 
-impl Copy for RequestItem {}
-
-impl Clone for RequestItem {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-unsafe impl Pod for RequestItem {}
-unsafe impl Zeroable for RequestItem {}
-
 #[repr(C, packed)]
+#[zero_copy]
 pub struct FillEvent {
     pub taker_order_id: u128,
     pub maker_order_id: u128,
@@ -123,16 +82,19 @@ pub struct FillEvent {
     pub has_maker: u8,
 }
 
-impl Copy for FillEvent {}
-
-impl Clone for FillEvent {
-    fn clone(&self) -> Self {
-        *self
-    }
+#[account(zero_copy)]
+#[repr(C, packed)]
+pub struct RequestQueue {
+    pub header: RequestQueueHeader,
+    pub items: [RequestItem; MAX_REQUEST_QUEUE],
 }
 
-unsafe impl Pod for FillEvent {}
-unsafe impl Zeroable for FillEvent {}
+#[account(zero_copy)]
+#[repr(C, packed)]
+pub struct EventQueue {
+    pub header: EventQueueHeader,
+    pub items: [FillEvent; MAX_REQUEST_QUEUE],
+}
 
 impl EventQueue {
     pub fn add_fill(&mut self, fill_event: FillEvent, market_symbol: &u8) -> Result<()> {

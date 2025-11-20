@@ -78,7 +78,7 @@ describe("perp-dex", () => {
       );
 
       const tx = await program.methods
-        .initializeGlobalConfig(
+        .initializeGlobal(
           testParams.tradingPaused,
           testParams.takerFeeBps,
           testParams.makerRebateBps,
@@ -249,7 +249,7 @@ describe("perp-dex", () => {
       );
 
       const tx = await program.methods
-        .initializeGlobalConfig(
+        .initializeGlobal(
           differentParams.tradingPaused,
           differentParams.takerFeeBps,
           differentParams.makerRebateBps,

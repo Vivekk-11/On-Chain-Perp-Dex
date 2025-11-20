@@ -1,4 +1,4 @@
-use crate::accounts::initialize_user::InitializeUser;
+use crate::contexts::initialize_user::InitializeUser;
 use anchor_lang::prelude::*;
 
 pub fn handler(ctx: Context<InitializeUser>, name: String) -> Result<()> {

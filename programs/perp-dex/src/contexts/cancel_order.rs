@@ -11,7 +11,7 @@ use crate::state::{
     user::{Position, User},
 };
 
-#[derive(Accounts)]
+#[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
 #[instruction(params: CancelOrderParams)]
 pub struct CancelOrder<'info> {
     pub signer: Signer<'info>,
@@ -78,7 +78,7 @@ pub struct CancelOrder<'info> {
     pub token_program: Program<'info, Token>,
 }
 
-#[derive(AnchorDeserialize, AnchorSerialize)]
+#[derive(AnchorDeserialize, AnchorSerialize, Clone)]
 pub struct CancelOrderParams {
     pub market_symbol: String,
     pub order_id: u128,

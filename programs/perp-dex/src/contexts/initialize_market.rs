@@ -5,7 +5,7 @@ use crate::state::{
     market::{LongOrderbook, Market, ShortOrderbook},
 };
 
-#[derive(Accounts)]
+#[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
 #[instruction(symbol: String)]
 pub struct InitializeMarket<'info> {
     #[account(mut)]

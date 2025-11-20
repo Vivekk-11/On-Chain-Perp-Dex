@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 use anchor_spl::token::{transfer, Transfer};
 
-use crate::accounts::user_deposit::UserDeposit;
+use crate::contexts::user_deposit::UserDeposit;
 
 pub fn handler(ctx: Context<UserDeposit>, amount: u64) -> Result<()> {
     let user = &mut ctx.accounts.user;

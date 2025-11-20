@@ -2,7 +2,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::token::{transfer, Transfer};
 
 use crate::{
-    accounts::cancel_order::{CancelOrder, CancelOrderParams},
+    contexts::cancel_order::{CancelOrder, CancelOrderParams},
     errors::ErrorCode,
     state::{queue::Side, user::OrderStatus},
 };

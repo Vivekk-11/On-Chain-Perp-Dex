@@ -1,5 +1,4 @@
 use anchor_lang::prelude::*;
-use bytemuck::{Pod, Zeroable};
 
 use crate::{errors::ErrorCode, state::global_config::MAX_ORDERS};
 
@@ -25,6 +24,7 @@ pub struct Market {
 }
 
 #[repr(C, packed)]
+#[zero_copy]
 pub struct SlabHeader {
     pub bump_index: u32,
     pub free_head: u32,
@@ -32,17 +32,8 @@ pub struct SlabHeader {
     pub leaf_count: u32,
 }
 
-impl Copy for SlabHeader {}
-impl Clone for SlabHeader {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-unsafe impl Pod for SlabHeader {}
-unsafe impl Zeroable for SlabHeader {}
-
 #[repr(C, packed)]
+#[zero_copy]
 pub struct SlabNode {
     pub price: u64,
     pub qty: u64,
@@ -55,16 +46,6 @@ pub struct SlabNode {
     pub margin: u64,
     pub leverage: u64,
 }
-
-impl Copy for SlabNode {}
-impl Clone for SlabNode {
-    fn clone(&self) -> Self {
-        *self
-    }
-}
-
-unsafe impl Pod for SlabNode {}
-unsafe impl Zeroable for SlabNode {}
 
 #[account(zero_copy)]
 #[repr(C, packed)]

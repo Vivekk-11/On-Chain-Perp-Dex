@@ -6,7 +6,7 @@ use crate::state::{
 };
 use anchor_lang::prelude::*;
 
-#[derive(Accounts)]
+#[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
 #[instruction(market_symbol: String, user_pubkey: Pubkey)]
 pub struct MatchOrder<'info> {
     pub off_chain_cranker: Signer<'info>,
@@ -68,6 +68,7 @@ pub struct MatchOrder<'info> {
     pub event_queue: AccountLoader<'info, EventQueue>,
 }
 
+#[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct MatchOrderParams {
     pub _market_symbol: u8,
     pub _user_pubkey: Pubkey,

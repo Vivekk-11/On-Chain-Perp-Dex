@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::accounts::initialize_market::InitializeMarket;
+use crate::contexts::initialize_market::InitializeMarket;
 
 pub fn handler(
     ctx: Context<InitializeMarket>,

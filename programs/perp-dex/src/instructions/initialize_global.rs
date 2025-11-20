@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::accounts::initialize_config::InitializeGlobalConfig;
+use crate::contexts::initialize_config::InitializeGlobalConfig;
 
 pub fn handler(
     ctx: Context<InitializeGlobalConfig>,

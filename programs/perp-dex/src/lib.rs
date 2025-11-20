@@ -1,26 +1,26 @@
 #![allow(unexpected_cfgs)]
 
 use anchor_lang::prelude::*;
-mod accounts;
+mod contexts;
 mod errors;
 mod events;
 mod helpers;
 mod instructions;
 mod state;
-use crate::accounts::{
-    cancel_order::{CancelOrder, CancelOrderParams},
-    initialize_config::InitializeGlobalConfig,
-    initialize_market::InitializeMarket,
-    initialize_user::InitializeUser,
-    match_order::{MatchOrder, MatchOrderParams},
-    place_order::PlaceOrder,
-    settle_order::{SettleOrder, SettleOrderParams},
-    user_deposit::UserDeposit,
-};
+use contexts::cancel_order::*;
+use contexts::initialize_user::*;
+use contexts::initialize_config::*;
+use contexts::initialize_market::*;
+use contexts::settle_order::*;
+use contexts::place_order::*;
+use contexts::match_order::*;
+use contexts::user_deposit::*;
+
 use crate::state::queue::{Side, Type};
 
 declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
+#[program]
 pub mod perp_dex {
     use super::*;
 

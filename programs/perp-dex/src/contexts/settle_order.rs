@@ -8,7 +8,7 @@ use crate::state::{
     user::{OrderStatus, Position, User},
 };
 
-#[derive(Accounts)]
+#[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
 #[instruction(params: SettleOrderParams)]
 pub struct SettleOrder<'info> {
     pub signer: Signer<'info>,
@@ -43,12 +43,15 @@ pub struct SettleOrder<'info> {
     )]
     pub taker_ata: Account<'info, TokenAccount>,
 
+    /// CHECK: Something
     #[account(mut)]
     pub maker: UncheckedAccount<'info>,
-
+    
+    /// CHECK: Something
     #[account(mut)]
     pub maker_ata: UncheckedAccount<'info>,
-
+    
+    /// CHECK: Something
     #[account(mut)]
     pub maker_positions: UncheckedAccount<'info>,
 
@@ -98,7 +101,7 @@ pub struct SettleOrder<'info> {
     pub system_program: Program<'info, System>,
 }
 
-#[derive(AnchorDeserialize, AnchorSerialize)]
+#[derive(AnchorDeserialize, AnchorSerialize, Clone)]
 pub struct SettleOrderParams {
     pub market_symbol: String,
     pub taker: Pubkey,

@@ -1,0 +1,277 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running unittests src/lib.rs (/home/vivek/perp-dex/target/debug/deps/perp_dex-1772329786916daa)
+
+running 4 tests
+....
+successes:
+
+---- __anchor_private_print_idl_address stdout ----
+--- IDL begin address ---
+"\"BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H\""
+--- IDL end address ---
+
+---- errors::__anchor_private_print_idl_error_error_code stdout ----
+--- IDL begin errors ---
+[
+  {
+    "code": 6000,
+    "name": "InvalidATA",
+    "msg": "Invalid ATA"
+  },
+  {
+    "code": 6001,
+    "name": "InvalidAmount",
+    "msg": "Invalid Amount"
+  },
+  {
+    "code": 6002,
+    "name": "InvalidQuantity",
+    "msg": "Invalid Quantity"
+  },
+  {
+    "code": 6003,
+    "name": "InvalidCalculation",
+    "msg": "Invalid Calculation"
+  },
+  {
+    "code": 6004,
+    "name": "BalanceTooLow",
+    "msg": "Please Update Your Balance"
+  },
+  {
+    "code": 6005,
+    "name": "InsufficientMargin",
+    "msg": "Please Update the margin"
+  },
+  {
+    "code": 6006,
+    "name": "RequestQueueIsFull",
+    "msg": "Request Queue is full"
+  },
+  {
+    "code": 6007,
+    "name": "RequestQueueIsEmpty",
+    "msg": "Request Queue is empty"
+  },
+  {
+    "code": 6008,
+    "name": "EventQueueIsFull",
+    "msg": "Event Queue is full"
+  },
+  {
+    "code": 6009,
+    "name": "EventQueueIsEmpty",
+    "msg": "Event Queue is empty"
+  },
+  {
+    "code": 6010,
+    "name": "SlabFull",
+    "msg": "Slab is full"
+  },
+  {
+    "code": 6011,
+    "name": "OrderIdMismatch",
+    "msg": "Order Id Should be Equal!"
+  },
+  {
+    "code": 6012,
+    "name": "UserPubkeyMismatch",
+    "msg": "User Pubkey Should be Equal!"
+  },
+  {
+    "code": 6013,
+    "name": "TooManyOrders",
+    "msg": "User has too many orders!"
+  },
+  {
+    "code": 6014,
+    "name": "InsufficientInsurance",
+    "msg": "Insurance fund doesn't have enough balance!"
+  },
+  {
+    "code": 6015,
+    "name": "InsufficientLockedBalance",
+    "msg": "User didn't have enough locked balance!"
+  },
+  {
+    "code": 6016,
+    "name": "InvalidMaker",
+    "msg": "Invalid Maker!"
+  }
+]
+--- IDL end errors ---
+
+---- events::__anchor_private_print_idl_event_place_order_event stdout ----
+--- IDL begin event ---
+{
+  "event": {
+    "discriminator": [
+      65,
+      191,
+      25,
+      91,
+      27,
+      252,
+      192,
+      40
+    ],
+    "name": "perp_dex::events::PlaceOrderEvent"
+  },
+  "types": [
+    {
+      "name": "perp_dex::events::PlaceOrderEvent",
+      "type": {
+        "fields": [
+          {
+            "name": "order_id",
+            "type": "u128"
+          },
+          {
+            "name": "market",
+            "type": "pubkey"
+          },
+          {
+            "name": "user",
+            "type": "pubkey"
+          }
+        ],
+        "kind": "struct"
+      }
+    }
+  ]
+}
+--- IDL end event ---
+
+---- events::__anchor_private_print_idl_event_settle_order_event stdout ----
+--- IDL begin event ---
+{
+  "event": {
+    "discriminator": [
+      21,
+      128,
+      140,
+      147,
+      125,
+      120,
+      32,
+      103
+    ],
+    "name": "perp_dex::events::SettleOrderEvent"
+  },
+  "types": [
+    {
+      "name": "perp_dex::events::SettleOrderEvent",
+      "type": {
+        "fields": [
+          {
+            "name": "market_symbol",
+            "type": "string"
+          },
+          {
+            "name": "taker",
+            "type": "pubkey"
+          },
+          {
+            "name": "taker_order_id",
+            "type": "u128"
+          },
+          {
+            "name": "maker",
+            "type": {
+              "option": "pubkey"
+            }
+          },
+          {
+            "name": "maker_order_id",
+            "type": {
+              "option": "u128"
+            }
+          },
+          {
+            "name": "side",
+            "type": {
+              "defined": {
+                "name": "perp_dex::state::queue::Side"
+              }
+            }
+          },
+          {
+            "name": "taker_order_status",
+            "type": {
+              "defined": {
+                "name": "perp_dex::state::user::OrderStatus"
+              }
+            }
+          },
+          {
+            "name": "maker_order_status",
+            "type": {
+              "option": {
+                "defined": {
+                  "name": "perp_dex::state::user::OrderStatus"
+                }
+              }
+            }
+          }
+        ],
+        "kind": "struct"
+      }
+    },
+    {
+      "name": "perp_dex::state::queue::Side",
+      "repr": {
+        "kind": "rust"
+      },
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Long"
+          },
+          {
+            "name": "Short"
+          }
+        ]
+      }
+    },
+    {
+      "name": "perp_dex::state::user::OrderStatus",
+      "repr": {
+        "kind": "rust"
+      },
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Success"
+          },
+          {
+            "name": "PartialFill"
+          },
+          {
+            "name": "Pending"
+          },
+          {
+            "name": "Failed"
+          },
+          {
+            "name": "Cancelled"
+          }
+        ]
+      }
+    }
+  ]
+}
+--- IDL end event ---
+
+
+successes:
+    __anchor_private_print_idl_address
+    errors::__anchor_private_print_idl_error_error_code
+    events::__anchor_private_print_idl_event_place_order_event
+    events::__anchor_private_print_idl_event_settle_order_event
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 1 filtered out; finished in 0.00s
+
+
+Error: IDL doesn't exist

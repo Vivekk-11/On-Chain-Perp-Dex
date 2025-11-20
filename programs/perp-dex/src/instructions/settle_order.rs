@@ -11,7 +11,7 @@ use anchor_spl::associated_token::get_associated_token_address;
 
 pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<()> {
     let event_queue = &mut ctx.accounts.event_queue.load_mut()?;
-    let taker_positions = &mut ctx.accounts.taker_positions;
+    let taker_positions = &mut ctx.accounts.taker_positions.load_mut()?;
     let order_idx = taker_positions.next_order_idx as usize;
 
     require!(event_queue.header.count > 0, ErrorCode::EventQueueIsEmpty);
@@ -124,10 +124,12 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
 
     if let Some(maker_pubkey) = params.maker {
         if let Some(maker_order_status) = params.maker_order_status {
-            let maker_position_account = &mut ctx.accounts.maker_positions;
+            let maker_position_info = ctx.accounts.maker_positions.to_account_info();
 
-            let mut data = maker_position_account.try_borrow_mut_data()?;
-            let mut maker_position = Position::try_deserialize(&mut data.as_ref())?;
+            let mut maker_position_data = maker_position_info.try_borrow_mut_data()?;
+
+            let mut maker_position =
+                bytemuck::from_bytes_mut::<Position>(&mut maker_position_data[8..]);
 
             let maker_order_idx = maker_position.next_order_idx as usize;
             require!(
@@ -272,9 +274,6 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
                     ctx.accounts.maker.to_account_info(),
                 )?;
             }
-
-            let mut writer = &mut data[8..];
-            maker_position.try_serialize(&mut writer)?;
 
             let mut maker_account_data = ctx.accounts.maker.try_borrow_mut_data()?;
             let mut writer = &mut maker_account_data[8..];

@@ -54,7 +54,7 @@ pub struct PlaceOrder<'info> {
         space= 8 + std::mem::size_of::<Position>(),
         bump
     )]
-    pub user_positions: Account<'info, Position>,
+    pub user_positions: AccountLoader<'info, Position>,
 
     #[account(
         mut,

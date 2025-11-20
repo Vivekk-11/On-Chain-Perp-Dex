@@ -34,7 +34,7 @@ pub struct SettleOrder<'info> {
         seeds = [b"user-position", taker.key().as_ref(), market.key().as_ref()],
         bump
     )]
-    pub taker_positions: Account<'info, Position>,
+    pub taker_positions: AccountLoader<'info, Position>,
 
     #[account(
         mut,

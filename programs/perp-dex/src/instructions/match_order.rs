@@ -119,7 +119,7 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 maker_margin: maker_margin_for_fill,
                 maker_leverage: maker_leverage,
                 market_symbol: match_order_params._market_symbol,
-                has_maker: 1
+                has_maker: 1,
             },
             &match_order_params._market_symbol,
         )?;
@@ -148,7 +148,7 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 maker_leverage: 0,
                 maker_margin: 0,
                 market_symbol: match_order_params._market_symbol,
-                has_maker: 0
+                has_maker: 0,
             },
             &match_order_params._market_symbol,
         )?;

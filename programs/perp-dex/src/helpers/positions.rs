@@ -45,10 +45,15 @@ pub fn handle_fresh_position<'a>(
         .checked_sub(transfer_amount)
         .ok_or(ErrorCode::InvalidCalculation)?;
 
+    let net_size = position.net_size;
+    let entry_price = position.average_entry_price;
+    let margin = position.total_margin;
+
     msg!(
-        "Fresh position opened: net_size={}, entry_price={}",
-        position.net_size,
-        position.average_entry_price
+        "Flipped to new position: net_size={}, entry_price={}, margin={}",
+        net_size,
+        entry_price,
+        margin
     );
 
     Ok(())
@@ -118,11 +123,15 @@ pub fn handle_add_to_position<'a>(
         .checked_sub(transfer_amount)
         .ok_or(ErrorCode::InvalidCalculation)?;
 
+    let net_size = position.net_size;
+    let entry_price = position.average_entry_price;
+    let margin = position.total_margin;
+
     msg!(
-        "Added to position: new_net_size={}, new_avg_price={}, margin transferred={}",
-        position.net_size,
-        position.average_entry_price,
-        transfer_amount
+        "Flipped to new position: net_size={}, entry_price={}, margin={}",
+        net_size,
+        entry_price,
+        margin
     );
 
     Ok(())
@@ -490,11 +499,15 @@ pub fn handle_close_and_flip<'a>(
         .try_into()
         .map_err(|_| ErrorCode::InvalidCalculation)?;
 
+    let net_size = position.net_size;
+    let entry_price = position.average_entry_price;
+    let margin = position.total_margin;
+
     msg!(
         "Flipped to new position: net_size={}, entry_price={}, margin={}",
-        position.net_size,
-        position.average_entry_price,
-        position.total_margin
+        net_size,
+        entry_price,
+        margin
     );
 
     Ok(())

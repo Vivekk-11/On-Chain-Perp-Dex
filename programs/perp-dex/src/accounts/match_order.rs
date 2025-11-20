@@ -44,7 +44,7 @@ pub struct MatchOrder<'info> {
         seeds = [b"user-position", user.key().as_ref(), market.key().as_ref()],
         bump
     )]
-    pub user_positions: Account<'info, Position>,
+    pub user_positions: AccountLoader<'info, Position>,
 
     #[account(
         mut,

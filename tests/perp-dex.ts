@@ -2,8 +2,8 @@ import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
 import { PerpDex } from "../target/types/perp_dex";
 import { PublicKey, Keypair, SystemProgram } from "@solana/web3.js";
-import { 
-  TOKEN_PROGRAM_ID, 
+import {
+  TOKEN_PROGRAM_ID,
   ASSOCIATED_TOKEN_PROGRAM_ID,
   getAssociatedTokenAddressSync,
   createMint,
@@ -36,7 +36,7 @@ describe("perp-dex", () => {
     const testParams = {
       tradingPaused: false,
       takerFeeBps: 10,
-      makerRebateBps: 5, 
+      makerRebateBps: 5,
       liqPenaltyBps: 500,
       oracleBandBps: 100,
       fundingIntervalSecs: 3600,
@@ -276,269 +276,66 @@ describe("perp-dex", () => {
   });
 
   describe("Initialize Market", () => {
-  let globalConfig: PublicKey;
-  const marketSymbol = "BTC-USD";
+    let globalConfig: PublicKey;
+    const marketSymbol = "BTC-USD";
 
-  before(async () => {
-    [globalConfig] = PublicKey.findProgramAddressSync(
-      [Buffer.from("global-config")],
-      program.programId
-    );
-  });
-
-  it("Should initialize a new market with orderbooks", async () => {
-    const oracleKeypair = Keypair.generate();
-    const oraclePubkey = oracleKeypair.publicKey;
-
-    const params = {
-      symbol: marketSymbol,
-      oraclePubkey: oraclePubkey,
-      oracleLastPrice: new anchor.BN(50000_000000),
-      oracleLastUpdatedTs: new anchor.BN(Date.now() / 1000),
-      requiredIm: new anchor.BN(500),
-      maintenanceMargin: new anchor.BN(300),
-      cumFundingLong: new anchor.BN(0),
-      cumFundingShort: new anchor.BN(0),
-      tickSize: new anchor.BN(100000),
-      stepSize: new anchor.BN(1000000),
-      minOrderNotional: new anchor.BN(10_000000),
-    };
-
-    const [market] = PublicKey.findProgramAddressSync(
-      [Buffer.from("market"), Buffer.from(marketSymbol)],
-      program.programId
-    );
-
-    const [longOrderbook] = PublicKey.findProgramAddressSync(
-      [Buffer.from("long-orderbook"), Buffer.from(marketSymbol)],
-      program.programId
-    );
-
-    const [shortOrderbook] = PublicKey.findProgramAddressSync(
-      [Buffer.from("short-orderbook"), Buffer.from(marketSymbol)],
-      program.programId
-    );
-
-    console.log("Market PDA:", market.toBase58());
-    console.log("Long Orderbook PDA:", longOrderbook.toBase58());
-    console.log("Short Orderbook PDA:", shortOrderbook.toBase58());
-
-    const tx = await program.methods
-      .initializeMarket(
-        params.symbol,
-        params.oraclePubkey,
-        params.oracleLastPrice,
-        params.oracleLastUpdatedTs,
-        params.requiredIm,
-        params.maintenanceMargin,
-        params.cumFundingLong,
-        params.cumFundingShort,
-        params.tickSize,
-        params.stepSize,
-        params.minOrderNotional
-      )
-      .accounts({
-        admin: admin.publicKey,
-        globalConfig: globalConfig,
-        market: market,
-        longOrderbook: longOrderbook,
-        shortOrderbook: shortOrderbook,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
-
-    console.log("Initialize market transaction:", tx);
-
-    const marketAccount = await program.account.market.fetch(market);
-
-    assert.equal(
-      marketAccount.symbol,
-      params.symbol,
-      "Market symbol should match"
-    );
-
-    assert.equal(
-      marketAccount.oraclePubkey.toBase58(),
-      params.oraclePubkey.toBase58(),
-      "Oracle pubkey should match"
-    );
-
-    assert.equal(
-      marketAccount.oracleLastPrice.toString(),
-      params.oracleLastPrice.toString(),
-      "Oracle last price should match"
-    );
-
-    assert.equal(
-      marketAccount.oracleLastUpdatedTs.toString(),
-      params.oracleLastUpdatedTs.toString(),
-      "Oracle last updated timestamp should match"
-    );
-
-    assert.equal(
-      marketAccount.requiredIm.toString(),
-      params.requiredIm.toString(),
-      "Required initial margin should match"
-    );
-
-    assert.equal(
-      marketAccount.maintenanceMargin.toString(),
-      params.maintenanceMargin.toString(),
-      "Maintenance margin should match"
-    );
-
-    assert.equal(
-      marketAccount.cumFundingLong.toString(),
-      params.cumFundingLong.toString(),
-      "Cumulative funding long should match"
-    );
-
-    assert.equal(
-      marketAccount.cumFundingShort.toString(),
-      params.cumFundingShort.toString(),
-      "Cumulative funding short should match"
-    );
-
-    assert.equal(
-      marketAccount.tickSize.toString(),
-      params.tickSize.toString(),
-      "Tick size should match"
-    );
-
-    assert.equal(
-      marketAccount.stepSize.toString(),
-      params.stepSize.toString(),
-      "Step size should match"
-    );
-
-    assert.equal(
-      marketAccount.minOrderNotional.toString(),
-      params.minOrderNotional.toString(),
-      "Min order notional should match"
-    );
-
-    console.log("✅ Market Account:", {
-      symbol: marketAccount.symbol,
-      oracle: marketAccount.oraclePubkey.toBase58(),
-      lastPrice: marketAccount.oracleLastPrice.toString(),
-      requiredIm: marketAccount.requiredIm.toString(),
-      maintenanceMargin: marketAccount.maintenanceMargin.toString(),
-      tickSize: marketAccount.tickSize.toString(),
-      stepSize: marketAccount.stepSize.toString(),
-      minOrderNotional: marketAccount.minOrderNotional.toString(),
+    before(async () => {
+      [globalConfig] = PublicKey.findProgramAddressSync(
+        [Buffer.from("global-config")],
+        program.programId
+      );
     });
 
-    const longOrderbookAccount = await program.account.longOrderbook.fetch(
-      longOrderbook
-    );
+    it("Should initialize a new market with orderbooks", async () => {
+      const oracleKeypair = Keypair.generate();
+      const oraclePubkey = oracleKeypair.publicKey;
 
-    console.log("Long Orderbook initialized");
+      const params = {
+        symbol: marketSymbol,
+        oraclePubkey: oraclePubkey,
+        oracleLastPrice: new anchor.BN(50000_000000),
+        oracleLastUpdatedTs: new anchor.BN(Date.now() / 1000),
+        requiredIm: new anchor.BN(500),
+        maintenanceMargin: new anchor.BN(300),
+        cumFundingLong: new anchor.BN(0),
+        cumFundingShort: new anchor.BN(0),
+        tickSize: new anchor.BN(100000),
+        stepSize: new anchor.BN(1000000),
+        minOrderNotional: new anchor.BN(10_000000),
+      };
 
-    const shortOrderbookAccount = await program.account.shortOrderbook.fetch(
-      shortOrderbook
-    );
+      const [market] = PublicKey.findProgramAddressSync(
+        [Buffer.from("market"), Buffer.from(marketSymbol)],
+        program.programId
+      );
 
-    console.log("Short Orderbook initialized");
-    console.log("Market initialization complete!");
-  });
+      const [longOrderbook] = PublicKey.findProgramAddressSync(
+        [Buffer.from("long-orderbook"), Buffer.from(marketSymbol)],
+        program.programId
+      );
 
-  it("Should initialize another market with different symbol", async () => {
-    const ethSymbol = "ETH-USD";
-    const oracleKeypair = Keypair.generate();
+      const [shortOrderbook] = PublicKey.findProgramAddressSync(
+        [Buffer.from("short-orderbook"), Buffer.from(marketSymbol)],
+        program.programId
+      );
 
-    const params = {
-      symbol: ethSymbol,
-      oraclePubkey: oracleKeypair.publicKey,
-      oracleLastPrice: new anchor.BN(3000_000000),
-      oracleLastUpdatedTs: new anchor.BN(Date.now() / 1000),
-      requiredIm: new anchor.BN(500),
-      maintenanceMargin: new anchor.BN(300),
-      cumFundingLong: new anchor.BN(0),
-      cumFundingShort: new anchor.BN(0),
-      tickSize: new anchor.BN(10000),
-      stepSize: new anchor.BN(1000000),
-      minOrderNotional: new anchor.BN(5_000000),
-    };
+      console.log("Market PDA:", market.toBase58());
+      console.log("Long Orderbook PDA:", longOrderbook.toBase58());
+      console.log("Short Orderbook PDA:", shortOrderbook.toBase58());
 
-    const [market] = PublicKey.findProgramAddressSync(
-      [Buffer.from("market"), Buffer.from(ethSymbol)],
-      program.programId
-    );
-
-    const [longOrderbook] = PublicKey.findProgramAddressSync(
-      [Buffer.from("long-orderbook"), Buffer.from(ethSymbol)],
-      program.programId
-    );
-
-    const [shortOrderbook] = PublicKey.findProgramAddressSync(
-      [Buffer.from("short-orderbook"), Buffer.from(ethSymbol)],
-      program.programId
-    );
-
-    const tx = await program.methods
-      .initializeMarket(
-        params.symbol,
-        params.oraclePubkey,
-        params.oracleLastPrice,
-        params.oracleLastUpdatedTs,
-        params.requiredIm,
-        params.maintenanceMargin,
-        params.cumFundingLong,
-        params.cumFundingShort,
-        params.tickSize,
-        params.stepSize,
-        params.minOrderNotional
-      )
-      .accounts({
-        admin: admin.publicKey,
-        globalConfig: globalConfig,
-        market: market,
-        longOrderbook: longOrderbook,
-        shortOrderbook: shortOrderbook,
-        systemProgram: SystemProgram.programId,
-      })
-      .rpc();
-
-    console.log("ETH market initialized:", tx);
-
-    const marketAccount = await program.account.market.fetch(market);
-    assert.equal(marketAccount.symbol, ethSymbol);
-    console.log("ETH Market:", marketAccount.symbol);
-  });
-
-  it("Should fail with invalid parameters", async () => {
-    const invalidSymbol = "INVALID";
-    const oracleKeypair = Keypair.generate();
-
-    const [market] = PublicKey.findProgramAddressSync(
-      [Buffer.from("market"), Buffer.from(invalidSymbol)],
-      program.programId
-    );
-
-    const [longOrderbook] = PublicKey.findProgramAddressSync(
-      [Buffer.from("long-orderbook"), Buffer.from(invalidSymbol)],
-      program.programId
-    );
-
-    const [shortOrderbook] = PublicKey.findProgramAddressSync(
-      [Buffer.from("short-orderbook"), Buffer.from(invalidSymbol)],
-      program.programId
-    );
-
-    try {
-      await program.methods
+      const tx = await program.methods
         .initializeMarket(
-          invalidSymbol,
-          oracleKeypair.publicKey,
-          new anchor.BN(0),
-          new anchor.BN(0),
-          new anchor.BN(0),
-          new anchor.BN(0),
-          new anchor.BN(0),
-          new anchor.BN(0),
-          new anchor.BN(0),
-          new anchor.BN(0),
-          new anchor.BN(0) 
+          params.symbol,
+          params.oraclePubkey,
+          params.oracleLastPrice,
+          params.oracleLastUpdatedTs,
+          params.requiredIm,
+          params.maintenanceMargin,
+          params.cumFundingLong,
+          params.cumFundingShort,
+          params.tickSize,
+          params.stepSize,
+          params.minOrderNotional
         )
         .accounts({
           admin: admin.publicKey,
@@ -550,10 +347,501 @@ describe("perp-dex", () => {
         })
         .rpc();
 
-      assert.fail("Should have failed with invalid parameters");
-    } catch (error) {
-      console.log("Correctly rejected invalid parameters");
-    }
+      console.log("Initialize market transaction:", tx);
+
+      const marketAccount = await program.account.market.fetch(market);
+
+      assert.equal(
+        marketAccount.symbol,
+        params.symbol,
+        "Market symbol should match"
+      );
+
+      assert.equal(
+        marketAccount.oraclePubkey.toBase58(),
+        params.oraclePubkey.toBase58(),
+        "Oracle pubkey should match"
+      );
+
+      assert.equal(
+        marketAccount.oracleLastPrice.toString(),
+        params.oracleLastPrice.toString(),
+        "Oracle last price should match"
+      );
+
+      assert.equal(
+        marketAccount.oracleLastUpdatedTs.toString(),
+        params.oracleLastUpdatedTs.toString(),
+        "Oracle last updated timestamp should match"
+      );
+
+      assert.equal(
+        marketAccount.requiredIm.toString(),
+        params.requiredIm.toString(),
+        "Required initial margin should match"
+      );
+
+      assert.equal(
+        marketAccount.maintenanceMargin.toString(),
+        params.maintenanceMargin.toString(),
+        "Maintenance margin should match"
+      );
+
+      assert.equal(
+        marketAccount.cumFundingLong.toString(),
+        params.cumFundingLong.toString(),
+        "Cumulative funding long should match"
+      );
+
+      assert.equal(
+        marketAccount.cumFundingShort.toString(),
+        params.cumFundingShort.toString(),
+        "Cumulative funding short should match"
+      );
+
+      assert.equal(
+        marketAccount.tickSize.toString(),
+        params.tickSize.toString(),
+        "Tick size should match"
+      );
+
+      assert.equal(
+        marketAccount.stepSize.toString(),
+        params.stepSize.toString(),
+        "Step size should match"
+      );
+
+      assert.equal(
+        marketAccount.minOrderNotional.toString(),
+        params.minOrderNotional.toString(),
+        "Min order notional should match"
+      );
+
+      console.log("Market Account:", {
+        symbol: marketAccount.symbol,
+        oracle: marketAccount.oraclePubkey.toBase58(),
+        lastPrice: marketAccount.oracleLastPrice.toString(),
+        requiredIm: marketAccount.requiredIm.toString(),
+        maintenanceMargin: marketAccount.maintenanceMargin.toString(),
+        tickSize: marketAccount.tickSize.toString(),
+        stepSize: marketAccount.stepSize.toString(),
+        minOrderNotional: marketAccount.minOrderNotional.toString(),
+      });
+
+      const longOrderbookAccount = await program.account.longOrderbook.fetch(
+        longOrderbook
+      );
+
+      console.log("Long Orderbook initialized");
+
+      const shortOrderbookAccount = await program.account.shortOrderbook.fetch(
+        shortOrderbook
+      );
+
+      console.log("Short Orderbook initialized");
+      console.log("Market initialization complete!");
+    });
+
+    it("Should initialize another market with different symbol", async () => {
+      const ethSymbol = "ETH-USD";
+      const oracleKeypair = Keypair.generate();
+
+      const params = {
+        symbol: ethSymbol,
+        oraclePubkey: oracleKeypair.publicKey,
+        oracleLastPrice: new anchor.BN(3000_000000),
+        oracleLastUpdatedTs: new anchor.BN(Date.now() / 1000),
+        requiredIm: new anchor.BN(500),
+        maintenanceMargin: new anchor.BN(300),
+        cumFundingLong: new anchor.BN(0),
+        cumFundingShort: new anchor.BN(0),
+        tickSize: new anchor.BN(10000),
+        stepSize: new anchor.BN(1000000),
+        minOrderNotional: new anchor.BN(5_000000),
+      };
+
+      const [market] = PublicKey.findProgramAddressSync(
+        [Buffer.from("market"), Buffer.from(ethSymbol)],
+        program.programId
+      );
+
+      const [longOrderbook] = PublicKey.findProgramAddressSync(
+        [Buffer.from("long-orderbook"), Buffer.from(ethSymbol)],
+        program.programId
+      );
+
+      const [shortOrderbook] = PublicKey.findProgramAddressSync(
+        [Buffer.from("short-orderbook"), Buffer.from(ethSymbol)],
+        program.programId
+      );
+
+      const tx = await program.methods
+        .initializeMarket(
+          params.symbol,
+          params.oraclePubkey,
+          params.oracleLastPrice,
+          params.oracleLastUpdatedTs,
+          params.requiredIm,
+          params.maintenanceMargin,
+          params.cumFundingLong,
+          params.cumFundingShort,
+          params.tickSize,
+          params.stepSize,
+          params.minOrderNotional
+        )
+        .accounts({
+          admin: admin.publicKey,
+          globalConfig: globalConfig,
+          market: market,
+          longOrderbook: longOrderbook,
+          shortOrderbook: shortOrderbook,
+          systemProgram: SystemProgram.programId,
+        })
+        .rpc();
+
+      console.log("ETH market initialized:", tx);
+
+      const marketAccount = await program.account.market.fetch(market);
+      assert.equal(marketAccount.symbol, ethSymbol);
+      console.log("ETH Market:", marketAccount.symbol);
+    });
+
+    it("Should fail with invalid parameters", async () => {
+      const invalidSymbol = "INVALID";
+      const oracleKeypair = Keypair.generate();
+
+      const [market] = PublicKey.findProgramAddressSync(
+        [Buffer.from("market"), Buffer.from(invalidSymbol)],
+        program.programId
+      );
+
+      const [longOrderbook] = PublicKey.findProgramAddressSync(
+        [Buffer.from("long-orderbook"), Buffer.from(invalidSymbol)],
+        program.programId
+      );
+
+      const [shortOrderbook] = PublicKey.findProgramAddressSync(
+        [Buffer.from("short-orderbook"), Buffer.from(invalidSymbol)],
+        program.programId
+      );
+
+      try {
+        await program.methods
+          .initializeMarket(
+            invalidSymbol,
+            oracleKeypair.publicKey,
+            new anchor.BN(0),
+            new anchor.BN(0),
+            new anchor.BN(0),
+            new anchor.BN(0),
+            new anchor.BN(0),
+            new anchor.BN(0),
+            new anchor.BN(0),
+            new anchor.BN(0),
+            new anchor.BN(0)
+          )
+          .accounts({
+            admin: admin.publicKey,
+            globalConfig: globalConfig,
+            market: market,
+            longOrderbook: longOrderbook,
+            shortOrderbook: shortOrderbook,
+            systemProgram: SystemProgram.programId,
+          })
+          .rpc();
+
+        assert.fail("Should have failed with invalid parameters");
+      } catch (error) {
+        console.log("Correctly rejected invalid parameters");
+      }
+    });
   });
-});
+
+  describe("Initialize User", () => {
+    let user1: Keypair;
+    let user2: Keypair;
+
+    before(async () => {
+      user1 = Keypair.generate();
+      user2 = Keypair.generate();
+
+      const airdropTx1 = await provider.connection.requestAirdrop(
+        user1.publicKey,
+        2 * anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropTx1);
+
+      const airdropTx2 = await provider.connection.requestAirdrop(
+        user2.publicKey,
+        2 * anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropTx2);
+
+      console.log("User 1:", user1.publicKey.toBase58());
+      console.log("User 2:", user2.publicKey.toBase58());
+    });
+
+    it("Should initialize first user with name", async () => {
+      const userName = "Alice";
+
+      const [userPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), user1.publicKey.toBuffer()],
+        program.programId
+      );
+
+      const userAta = getAssociatedTokenAddressSync(
+        usdcMint,
+        userPda,
+        true
+      );
+
+      console.log("User PDA:", userPda.toBase58());
+      console.log("User ATA:", userAta.toBase58());
+
+      const tx = await program.methods
+        .initializeUser(userName)
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          userAta: userAta,
+          user: userPda,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([user1])
+        .rpc();
+
+      console.log("Initialize user transaction:", tx);
+
+      const userAccount = await program.account.user.fetch(userPda);
+
+      assert.equal(
+        userAccount.owner.toBase58(),
+        user1.publicKey.toBase58(),
+        "User owner should match signer"
+      );
+
+      assert.equal(
+        userAccount.name,
+        userName,
+        "User name should match"
+      );
+
+      assert.equal(
+        userAccount.balance.toString(),
+        "0",
+        "Initial balance should be 0"
+      );
+
+      assert.equal(
+        userAccount.lockedBalance.toString(),
+        "0",
+        "Initial locked balance should be 0"
+      );
+
+      console.log("User Account:", {
+        owner: userAccount.owner.toBase58(),
+        name: userAccount.name,
+        balance: userAccount.balance.toString(),
+        lockedBalance: userAccount.lockedBalance.toString(),
+      });
+
+      const ataAccount = await getAccount(provider.connection, userAta);
+
+      assert.equal(
+        ataAccount.owner.toBase58(),
+        userPda.toBase58(),
+        "ATA owner should be user PDA"
+      );
+
+      assert.equal(
+        ataAccount.mint.toBase58(),
+        usdcMint.toBase58(),
+        "ATA mint should be USDC"
+      );
+
+      assert.equal(
+        ataAccount.amount.toString(),
+        "0",
+        "Initial ATA balance should be 0"
+      );
+
+      console.log("User ATA created successfully");
+    });
+
+    it("Should initialize second user with different name", async () => {
+      const userName = "Bob";
+
+      const [userPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), user2.publicKey.toBuffer()],
+        program.programId
+      );
+
+      const userAta = getAssociatedTokenAddressSync(
+        usdcMint,
+        userPda,
+        true
+      );
+
+      const tx = await program.methods
+        .initializeUser(userName)
+        .accounts({
+          signer: user2.publicKey,
+          tokenMint: usdcMint,
+          userAta: userAta,
+          user: userPda,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([user2])
+        .rpc();
+
+      console.log("Second user initialized:", tx);
+
+      const userAccount = await program.account.user.fetch(userPda);
+
+      assert.equal(userAccount.name, userName);
+      assert.equal(
+        userAccount.owner.toBase58(),
+        user2.publicKey.toBase58()
+      );
+
+      console.log("User 2:", {
+        name: userAccount.name,
+        owner: userAccount.owner.toBase58(),
+      });
+    });
+
+    it("Should fail to initialize same user twice", async () => {
+      const [userPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), user1.publicKey.toBuffer()],
+        program.programId
+      );
+
+      const userAta = getAssociatedTokenAddressSync(
+        usdcMint,
+        userPda,
+        true
+      );
+
+      try {
+        await program.methods
+          .initializeUser("Alice Again")
+          .accounts({
+            signer: user1.publicKey,
+            tokenMint: usdcMint,
+            userAta: userAta,
+            user: userPda,
+            tokenProgram: TOKEN_PROGRAM_ID,
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
+          })
+          .signers([user1])
+          .rpc();
+
+        assert.fail("Should have failed - user already exists");
+      } catch (error) {
+        assert.include(
+          error.message.toLowerCase(),
+          "already in use",
+          "Should fail with account already in use error"
+        );
+        console.log("Correctly rejected duplicate user initialization");
+      }
+    });
+
+    it("Should initialize user with empty name", async () => {
+      const user3 = Keypair.generate();
+
+      const airdropTx = await provider.connection.requestAirdrop(
+        user3.publicKey,
+        2 * anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropTx);
+
+      const [userPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), user3.publicKey.toBuffer()],
+        program.programId
+      );
+
+      const userAta = getAssociatedTokenAddressSync(
+        usdcMint,
+        userPda,
+        true
+      );
+
+      const tx = await program.methods
+        .initializeUser("")
+        .accounts({
+          signer: user3.publicKey,
+          tokenMint: usdcMint,
+          userAta: userAta,
+          user: userPda,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([user3])
+        .rpc();
+
+      console.log("User with empty name initialized:", tx);
+
+      const userAccount = await program.account.user.fetch(userPda);
+      assert.equal(userAccount.name, "");
+      console.log("Empty name accepted");
+    });
+
+    it("Should initialize user with long name", async () => {
+      const user4 = Keypair.generate();
+
+      const airdropTx = await provider.connection.requestAirdrop(
+        user4.publicKey,
+        2 * anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropTx);
+
+      const longName = "A".repeat(50);
+
+      const [userPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), user4.publicKey.toBuffer()],
+        program.programId
+      );
+
+      const userAta = getAssociatedTokenAddressSync(
+        usdcMint,
+        userPda,
+        true
+      );
+
+      try {
+        const tx = await program.methods
+          .initializeUser(longName)
+          .accounts({
+            signer: user4.publicKey,
+            tokenMint: usdcMint,
+            userAta: userAta,
+            user: userPda,
+            tokenProgram: TOKEN_PROGRAM_ID,
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
+          })
+          .signers([user4])
+          .rpc();
+
+        console.log("Long name accepted:", tx);
+
+        const userAccount = await program.account.user.fetch(userPda);
+        assert.equal(userAccount.name.length, 50);
+      } catch (error) {
+        console.log("Long name rejected (if you have validation)");
+      }
+    });
+
+    after(() => {
+      console.log("User 1 (Alice):", user1.publicKey.toBase58());
+      console.log("User 2 (Bob):", user2.publicKey.toBase58());
+    });
+  });
 });

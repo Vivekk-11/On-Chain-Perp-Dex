@@ -58,14 +58,14 @@ pub struct MatchOrder<'info> {
         seeds = [b"request-queue"],
         bump
     )]
-    pub request_queue: Account<'info, RequestQueue>,
+    pub request_queue: AccountLoader<'info, RequestQueue>,
 
     #[account(
         mut,
         seeds = [b"event-queue"],
         bump
     )]
-    pub event_queue: Account<'info, EventQueue>,
+    pub event_queue: AccountLoader<'info, EventQueue>,
 }
 
 pub struct MatchOrderParams {

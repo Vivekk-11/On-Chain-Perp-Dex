@@ -36,9 +36,9 @@ pub struct PlaceOrder<'info> {
     #[account(
         mut,
         seeds = [b"request-queue"],
-        bump  
+        bump
     )]
-    pub request_queue: Account<'info, RequestQueue>,
+    pub request_queue: AccountLoader<'info, RequestQueue>,
 
     #[account(
         mut,
@@ -51,7 +51,7 @@ pub struct PlaceOrder<'info> {
         init_if_needed,
         payer = user,
         seeds = [b"user-position", user.key().as_ref(), market.key().as_ref()],
-        space = Position::INIT_SPACE,
+        space= 8 + std::mem::size_of::<Position>(),
         bump
     )]
     pub user_positions: Account<'info, Position>,

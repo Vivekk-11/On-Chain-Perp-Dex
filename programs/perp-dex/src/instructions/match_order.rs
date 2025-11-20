@@ -9,8 +9,8 @@ use crate::{
 use anchor_lang::prelude::*;
 
 pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -> Result<()> {
-    let request_queue = &mut ctx.accounts.request_queue;
-    let event_queue = &mut ctx.accounts.event_queue;
+    let request_queue = &mut ctx.accounts.request_queue.load_mut()?;
+    let event_queue = &mut ctx.accounts.event_queue.load_mut()?;
     let short_orderbook = &mut ctx.accounts.short_orderbook;
     let long_orderbook = &mut ctx.accounts.long_orderbook;
 
@@ -106,19 +106,20 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
             FillEvent {
                 taker: order.owner,
                 taker_order_id: order.order_id,
-                maker: Some(*maker),
-                maker_order_id: Some(maker_order_id),
+                maker: *maker,
+                maker_order_id: maker_order_id,
                 price: *price,
                 qty: *qty,
                 side: order.side,
                 taker_margin: taker_margin_for_fill,
                 taker_leverage: order.leverage,
                 taker_order_status: status,
-                maker_order_status: Some(maker_status),
+                maker_order_status: maker_status,
                 order_type: order.order_type,
-                maker_margin: Some(maker_margin_for_fill),
-                maker_leverage: Some(maker_leverage),
+                maker_margin: maker_margin_for_fill,
+                maker_leverage: maker_leverage,
                 market_symbol: match_order_params._market_symbol,
+                has_maker: 1
             },
             &match_order_params._market_symbol,
         )?;
@@ -134,19 +135,20 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
             FillEvent {
                 taker: order.owner,
                 taker_order_id: order.order_id,
-                maker: None,
-                maker_order_id: None,
+                maker: Pubkey::default(),
+                maker_order_id: 0,
                 qty: position_size,
                 side: order.side,
                 taker_margin: order.initial_margin,
                 taker_leverage: order.leverage,
                 taker_order_status: status,
-                maker_order_status: None,
+                maker_order_status: OrderStatus::default(),
                 price,
                 order_type: order.order_type,
-                maker_leverage: None,
-                maker_margin: None,
+                maker_leverage: 0,
+                maker_margin: 0,
                 market_symbol: match_order_params._market_symbol,
+                has_maker: 0
             },
             &match_order_params._market_symbol,
         )?;

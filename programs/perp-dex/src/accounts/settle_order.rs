@@ -57,7 +57,7 @@ pub struct SettleOrder<'info> {
         seeds = [b"event-queue"],
         bump
     )]
-    pub event_queue: Account<'info, EventQueue>,
+    pub event_queue: AccountLoader<'info, EventQueue>,
 
     #[account(
         mut,

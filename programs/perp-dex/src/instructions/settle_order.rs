@@ -10,7 +10,7 @@ use anchor_lang::prelude::*;
 use anchor_spl::associated_token::get_associated_token_address;
 
 pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<()> {
-    let event_queue = &mut ctx.accounts.event_queue;
+    let event_queue = &mut ctx.accounts.event_queue.load_mut()?;
     let taker_positions = &mut ctx.accounts.taker_positions;
     let order_idx = taker_positions.next_order_idx as usize;
 
@@ -147,7 +147,7 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
             };
 
             maker_position.orders[maker_order_idx] = Order {
-                order_id: fill_event.maker_order_id.unwrap(),
+                order_id: fill_event.maker_order_id,
                 qty: fill_event.qty,
                 price: fill_event.price,
                 ts: Clock::get()?.unix_timestamp,
@@ -160,21 +160,22 @@ pub fn handler(ctx: Context<SettleOrder>, params: SettleOrderParams) -> Result<(
             maker_position.next_order_idx += 1;
 
             let maker_fill_event = FillEvent {
-                taker: fill_event.maker.unwrap(),
-                taker_order_id: fill_event.maker_order_id.unwrap(),
+                taker: fill_event.maker,
+                taker_order_id: fill_event.maker_order_id,
                 side: maker_side,
                 qty: fill_event.qty,
                 price: fill_event.price,
-                taker_margin: fill_event.maker_margin.unwrap(),
-                taker_leverage: fill_event.maker_leverage.unwrap(),
-                taker_order_status: fill_event.maker_order_status.unwrap(),
+                taker_margin: fill_event.maker_margin,
+                taker_leverage: fill_event.maker_leverage,
+                taker_order_status: fill_event.maker_order_status,
                 order_type: fill_event.order_type,
-                maker: Some(fill_event.taker),
-                maker_leverage: Some(fill_event.taker_leverage),
-                maker_order_id: Some(fill_event.taker_order_id),
-                maker_margin: Some(fill_event.taker_margin),
-                maker_order_status: Some(fill_event.taker_order_status),
+                maker: fill_event.taker,
+                maker_leverage: fill_event.taker_leverage,
+                maker_order_id: fill_event.taker_order_id,
+                maker_margin: fill_event.taker_margin,
+                maker_order_status: fill_event.taker_order_status,
                 market_symbol: fill_event.market_symbol,
+                has_maker: 1,
             };
 
             let maker_ata_info = ctx.accounts.maker_ata.to_account_info();

@@ -18,7 +18,7 @@ pub fn handler(
 ) -> Result<()> {
     let market = &ctx.accounts.market;
     let user = &mut ctx.accounts.user;
-    let request_queue = &mut ctx.accounts.request_queue;
+    let request_queue = &mut ctx.accounts.request_queue.load_mut()?;
 
     // TODO: check tick size, step size and min order notional!
     // TODO: re-think about should we just lock the margin (and cut the margin from the balance) or not!

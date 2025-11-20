@@ -50,22 +50,22 @@ pub struct InitializeGlobalConfig<'info> {
     pub global_config: Account<'info, GlobalConfig>,
 
     #[account(
-        init_if_needed,
+        init,
         payer = admin,
         seeds = [b"request-queue"],
         bump,
-        space = RequestQueue::INIT_SPACE
+        space = 8 + std::mem::size_of::<RequestQueue>()
     )]
-    pub request_queue: Account<'info, RequestQueue>,
+    pub request_queue: AccountLoader<'info, RequestQueue>,
 
     #[account(
-        init_if_needed,
+        init,
         payer = admin,
         seeds = [b"event-queue"],
         bump,
-        space = EventQueue::INIT_SPACE
+        space = 8 + std::mem::size_of::<EventQueue>()
     )]
-    pub event_queue: Account<'info, EventQueue>,
+    pub event_queue: AccountLoader<'info, EventQueue>,
 
     pub system_program: Program<'info, System>,
     pub token_program: Program<'info, Token>,

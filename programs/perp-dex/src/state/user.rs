@@ -14,7 +14,6 @@ pub struct User {
 }
 
 #[account]
-#[derive(InitSpace)]
 pub struct Position {
     pub owner: Pubkey,
     pub market: Pubkey,
@@ -26,7 +25,7 @@ pub struct Position {
     pub total_margin: u64,
 }
 
-#[derive(AnchorDeserialize, AnchorSerialize, Clone, InitSpace, Copy, Default)]
+#[derive(AnchorDeserialize, AnchorSerialize, Clone, Copy, Default)]
 pub struct Order {
     pub order_id: u128,
     pub qty: u64,

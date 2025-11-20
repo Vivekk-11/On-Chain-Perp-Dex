@@ -1,4 +1,5 @@
 import * as anchor from "@coral-xyz/anchor";
+import BN from "bn.js";
 import { Program } from "@coral-xyz/anchor";
 import type { PerpDex } from "../target/types/perp_dex";
 import { PublicKey, Keypair, SystemProgram } from "@solana/web3.js";
@@ -205,15 +206,15 @@ describe("perp-dex", () => {
           const params = {
             symbol: marketSymbol,
             oraclePubkey: oraclePubkey,
-            oracleLastPrice: new anchor.BN(50000_000000),
-            oracleLastUpdatedTs: new anchor.BN(Date.now() / 1000),
-            requiredIm: new anchor.BN(500),
-            maintenanceMargin: new anchor.BN(300),
-            cumFundingLong: new anchor.BN(0),
-            cumFundingShort: new anchor.BN(0),
-            tickSize: new anchor.BN(100000),
-            stepSize: new anchor.BN(1000000),
-            minOrderNotional: new anchor.BN(10_000000),
+            oracleLastPrice: new BN(50000_000000),
+            oracleLastUpdatedTs: new BN(Date.now() / 1000),
+            requiredIm: new BN(500),
+            maintenanceMargin: new BN(300),
+            cumFundingLong: new BN(0),
+            cumFundingShort: new BN(0),
+            tickSize: new BN(100000),
+            stepSize: new BN(1000000),
+            minOrderNotional: new BN(10_000000),
           };
 
           const [market] = PublicKey.findProgramAddressSync(
@@ -251,11 +252,6 @@ describe("perp-dex", () => {
             )
             .accounts({
               admin: admin.publicKey,
-              globalConfig: globalConfig,
-              market: market,
-              longOrderbook: longOrderbook,
-              shortOrderbook: shortOrderbook,
-              systemProgram: SystemProgram.programId,
             })
             .rpc();
 
@@ -361,15 +357,15 @@ describe("perp-dex", () => {
           const params = {
             symbol: ethSymbol,
             oraclePubkey: oracleKeypair.publicKey,
-            oracleLastPrice: new anchor.BN(3000_000000),
-            oracleLastUpdatedTs: new anchor.BN(Date.now() / 1000),
-            requiredIm: new anchor.BN(500),
-            maintenanceMargin: new anchor.BN(300),
-            cumFundingLong: new anchor.BN(0),
-            cumFundingShort: new anchor.BN(0),
-            tickSize: new anchor.BN(10000),
-            stepSize: new anchor.BN(1000000),
-            minOrderNotional: new anchor.BN(5_000000),
+            oracleLastPrice: new BN(3000_000000),
+            oracleLastUpdatedTs: new BN(Date.now() / 1000),
+            requiredIm: new BN(500),
+            maintenanceMargin: new BN(300),
+            cumFundingLong: new BN(0),
+            cumFundingShort: new BN(0),
+            tickSize: new BN(10000),
+            stepSize: new BN(1000000),
+            minOrderNotional: new BN(5_000000),
           };
 
           const [market] = PublicKey.findProgramAddressSync(
@@ -403,11 +399,6 @@ describe("perp-dex", () => {
             )
             .accounts({
               admin: admin.publicKey,
-              globalConfig: globalConfig,
-              market: market,
-              longOrderbook: longOrderbook,
-              shortOrderbook: shortOrderbook,
-              systemProgram: SystemProgram.programId,
             })
             .rpc();
 
@@ -442,23 +433,18 @@ describe("perp-dex", () => {
               .initializeMarket(
                 invalidSymbol,
                 oracleKeypair.publicKey,
-                new anchor.BN(0),
-                new anchor.BN(0),
-                new anchor.BN(0),
-                new anchor.BN(0),
-                new anchor.BN(0),
-                new anchor.BN(0),
-                new anchor.BN(0),
-                new anchor.BN(0),
-                new anchor.BN(0)
+                new BN(0),
+                new BN(0),
+                new BN(0),
+                new BN(0),
+                new BN(0),
+                new BN(0),
+                new BN(0),
+                new BN(0),
+                new BN(0)
               )
               .accounts({
                 admin: admin.publicKey,
-                globalConfig: globalConfig,
-                market: market,
-                longOrderbook: longOrderbook,
-                shortOrderbook: shortOrderbook,
-                systemProgram: SystemProgram.programId,
               })
               .rpc();
 
@@ -817,7 +803,7 @@ describe("perp-dex", () => {
     //     });
 
     //     it("Should deposit USDC from wallet to user account", async () => {
-    //       const depositAmount = new anchor.BN(1000_000000);
+    //       const depositAmount = new BN(1000_000000);
 
     //       const userWalletBefore = await getAccount(
     //         provider.connection,
@@ -882,8 +868,8 @@ describe("perp-dex", () => {
     //     });
 
     //     it("Should deposit multiple times", async () => {
-    //       const depositAmount1 = new anchor.BN(500_000000);
-    //       const depositAmount2 = new anchor.BN(250_000000);
+    //       const depositAmount1 = new BN(500_000000);
+    //       const depositAmount2 = new BN(250_000000);
 
     //       await program.methods
     //         .deposit(depositAmount1)
@@ -932,7 +918,7 @@ describe("perp-dex", () => {
     //     it("Should fail to deposit zero amount", async () => {
     //       try {
     //         await program.methods
-    //           .deposit(new anchor.BN(0))
+    //           .deposit(new BN(0))
     //           .accounts({
     //             signer: user1.publicKey,
     //             tokenMint: usdcMint,
@@ -954,7 +940,7 @@ describe("perp-dex", () => {
 
     //     it("Should fail to deposit more than wallet balance", async () => {
     //       const userWallet = await getAccount(provider.connection, user1WalletAta);
-    //       const excessiveAmount = new anchor.BN(
+    //       const excessiveAmount = new BN(
     //         (BigInt(userWallet.amount.toString()) + BigInt(1_000000)).toString()
     //       );
 
@@ -999,7 +985,7 @@ describe("perp-dex", () => {
 
     //       try {
     //         await program.methods
-    //           .deposit(new anchor.BN(100_000000))
+    //           .deposit(new BN(100_000000))
     //           .accounts({
     //             signer: user1.publicKey,
     //             tokenMint: usdcMint,
@@ -1072,7 +1058,7 @@ describe("perp-dex", () => {
     //       );
 
     //       await program.methods
-    //         .deposit(new anchor.BN(5000_000000))
+    //         .deposit(new BN(5000_000000))
     //         .accounts({
     //           signer: user1.publicKey,
     //           tokenMint: usdcMint,
@@ -1113,8 +1099,8 @@ describe("perp-dex", () => {
     //       );
 
     //       const orderParams = {
-    //         leverage: new anchor.BN(10),
-    //         margin: new anchor.BN(100_000000),
+    //         leverage: new BN(10),
+    //         margin: new BN(100_000000),
     //         marketSymbol: marketSymbol,
     //         side: { long: {} },
     //         orderType: { market: {} },
@@ -1215,12 +1201,12 @@ describe("perp-dex", () => {
     //       );
 
     //       const orderParams = {
-    //         leverage: new anchor.BN(5),
-    //         margin: new anchor.BN(200_000000),
+    //         leverage: new BN(5),
+    //         margin: new BN(200_000000),
     //         marketSymbol: marketSymbol,
     //         side: { short: {} },
     //         orderType: { limit: {} },
-    //         limitPrice: new anchor.BN(51000_000000),
+    //         limitPrice: new BN(51000_000000),
     //       };
 
     //       const tx = await program.methods
@@ -1265,14 +1251,14 @@ describe("perp-dex", () => {
     //       );
 
     //       const userAccount = await program.account.user.fetch(user1Pda);
-    //       const excessiveMargin = new anchor.BN(
+    //       const excessiveMargin = new BN(
     //         (BigInt(userAccount.balance.toString()) + BigInt(1_000000)).toString()
     //       );
 
     //       try {
     //         await program.methods
     //           .placeOrder(
-    //             new anchor.BN(10),
+    //             new BN(10),
     //             excessiveMargin,
     //             marketSymbol,
     //             { long: {} },
@@ -1311,8 +1297,8 @@ describe("perp-dex", () => {
     //       try {
     //         await program.methods
     //           .placeOrder(
-    //             new anchor.BN(10),
-    //             new anchor.BN(100_000000),
+    //             new BN(10),
+    //             new BN(100_000000),
     //             marketSymbol,
     //             { long: {} },
     //             { limit: {} },
@@ -1350,9 +1336,9 @@ describe("perp-dex", () => {
     //       const marketAccount = await program.account.market.fetch(market);
     //       const requiredIm = marketAccount.requiredIm;
 
-    //       const positionSize = new anchor.BN(1000_000000);
-    //       const leverage = new anchor.BN(100);
-    //       const insufficientMargin = new anchor.BN(1_000000);
+    //       const positionSize = new BN(1000_000000);
+    //       const leverage = new BN(100);
+    //       const insufficientMargin = new BN(1_000000);
 
     //       try {
     //         await program.methods
@@ -1399,7 +1385,7 @@ describe("perp-dex", () => {
     //     let globalConfig: PublicKey;
     //     let marginPool: PublicKey;
     //     let userPositions: PublicKey;
-    //     let placedOrderId: anchor.BN;
+    //     let placedOrderId: BN;
 
     //     before(async () => {
     //       user1 = Keypair.generate();
@@ -1446,7 +1432,7 @@ describe("perp-dex", () => {
     //       );
 
     //       await program.methods
-    //         .deposit(new anchor.BN(5000_000000))
+    //         .deposit(new BN(5000_000000))
     //         .accounts({
     //           signer: user1.publicKey,
     //           tokenMint: usdcMint,
@@ -1494,12 +1480,12 @@ describe("perp-dex", () => {
 
     //       await program.methods
     //         .placeOrder(
-    //           new anchor.BN(10),
-    //           new anchor.BN(100_000000),
+    //           new BN(10),
+    //           new BN(100_000000),
     //           marketSymbol,
     //           { long: {} },
     //           { limit: {} },
-    //           new anchor.BN(50000_000000)
+    //           new BN(50000_000000)
     //         )
     //         .accounts({
     //           signer: user1.publicKey,
@@ -1518,7 +1504,7 @@ describe("perp-dex", () => {
     //         .signers([user1])
     //         .rpc();
 
-    //       placedOrderId = new anchor.BN(1);
+    //       placedOrderId = new BN(1);
 
     //       console.log("Test setup complete - order placed");
     //     });
@@ -1587,12 +1573,12 @@ describe("perp-dex", () => {
 
     //       await program.methods
     //         .placeOrder(
-    //           new anchor.BN(5),
-    //           new anchor.BN(200_000000),
+    //           new BN(5),
+    //           new BN(200_000000),
     //           marketSymbol,
     //           { short: {} },
     //           { limit: {} },
-    //           new anchor.BN(52000_000000)
+    //           new BN(52000_000000)
     //         )
     //         .accounts({
     //           signer: user1.publicKey,
@@ -1611,7 +1597,7 @@ describe("perp-dex", () => {
     //         .signers([user1])
     //         .rpc();
 
-    //       const shortOrderId = new anchor.BN(2);
+    //       const shortOrderId = new BN(2);
 
     //       const cancelParams = {
     //         marketSymbol: marketSymbol,
@@ -1643,7 +1629,7 @@ describe("perp-dex", () => {
     //     });
 
     //     it("Should fail to cancel non-existent order", async () => {
-    //       const nonExistentOrderId = new anchor.BN(999999);
+    //       const nonExistentOrderId = new BN(999999);
 
     //       const cancelParams = {
     //         marketSymbol: marketSymbol,

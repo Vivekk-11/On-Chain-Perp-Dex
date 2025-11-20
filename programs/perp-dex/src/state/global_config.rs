@@ -1,7 +1,7 @@
 use anchor_lang::prelude::*;
 
 pub const MAX_REQUEST_QUEUE: usize = 50; // TODO: change this!
-pub const MAX_ORDERS: usize = 2048;
+pub const MAX_ORDERS: usize = 50; // TODO: change this!
 
 #[account]
 #[derive(InitSpace)]

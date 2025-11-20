@@ -8,8 +8,8 @@ use crate::{
 };
 
 pub fn handler(ctx: Context<CancelOrder>, params: CancelOrderParams) -> Result<()> {
-    let short_orderbook = &mut ctx.accounts.short_orderbook;
-    let long_orderbook = &mut ctx.accounts.long_orderbook;
+    let short_orderbook = &mut ctx.accounts.short_orderbook.load_mut()?;
+    let long_orderbook = &mut ctx.accounts.long_orderbook.load_mut()?;
     let user_positions = &mut ctx.accounts.user_positions;
     let user = &mut ctx.accounts.user;
 

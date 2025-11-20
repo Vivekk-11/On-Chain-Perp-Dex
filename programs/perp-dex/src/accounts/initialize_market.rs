@@ -31,19 +31,19 @@ pub struct InitializeMarket<'info> {
         init_if_needed,
         payer = admin,
         seeds = [b"long-orderbook", symbol.as_bytes()],
-        space = 8 + LongOrderbook::INIT_SPACE,
+        space = 8 + std::mem::size_of::<LongOrderbook>(),
         bump
     )]
-    pub long_orderbook: Account<'info, LongOrderbook>,
+    pub long_orderbook: AccountLoader<'info, LongOrderbook>,
 
     #[account(
         init_if_needed,
         payer = admin,
         seeds = [b"short-orderbook", symbol.as_bytes()],
-        space = 8 + ShortOrderbook::INIT_SPACE,
+        space = 8 + std::mem::size_of::<ShortOrderbook>(),
         bump
     )]
-    pub short_orderbook: Account<'info, ShortOrderbook>,
+    pub short_orderbook: AccountLoader<'info, ShortOrderbook>,
 
     pub system_program: Program<'info, System>,
 }

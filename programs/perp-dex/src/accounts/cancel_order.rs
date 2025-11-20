@@ -50,14 +50,14 @@ pub struct CancelOrder<'info> {
         seeds = [b"long-orderbook", market.key().as_ref()],
         bump
     )]
-    pub long_orderbook: Account<'info, LongOrderbook>,
+    pub long_orderbook: AccountLoader<'info, LongOrderbook>,
 
     #[account(
         mut,
         seeds = [b"short-orderbook", market.key().as_ref()],
         bump
     )]
-    pub short_orderbook: Account<'info, ShortOrderbook>,
+    pub short_orderbook: AccountLoader<'info, ShortOrderbook>,
 
     #[account(
         mut,

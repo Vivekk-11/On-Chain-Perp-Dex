@@ -1,4 +1,5 @@
 use anchor_lang::prelude::*;
+use bytemuck::{Pod, Zeroable};
 
 use crate::{errors::ErrorCode, state::global_config::MAX_ORDERS};
 
@@ -23,7 +24,7 @@ pub struct Market {
     pub min_order_notional: u64,
 }
 
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, InitSpace)]
+#[repr(C, packed)]
 pub struct SlabHeader {
     pub bump_index: u32,
     pub free_head: u32,
@@ -31,7 +32,17 @@ pub struct SlabHeader {
     pub leaf_count: u32,
 }
 
-#[derive(AnchorSerialize, AnchorDeserialize, Clone, Copy, InitSpace)]
+impl Copy for SlabHeader {}
+impl Clone for SlabHeader {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+unsafe impl Pod for SlabHeader {}
+unsafe impl Zeroable for SlabHeader {}
+
+#[repr(C, packed)]
 pub struct SlabNode {
     pub price: u64,
     pub qty: u64,
@@ -45,15 +56,25 @@ pub struct SlabNode {
     pub leverage: u64,
 }
 
-#[account]
-#[derive(InitSpace)]
+impl Copy for SlabNode {}
+impl Clone for SlabNode {
+    fn clone(&self) -> Self {
+        *self
+    }
+}
+
+unsafe impl Pod for SlabNode {}
+unsafe impl Zeroable for SlabNode {}
+
+#[account(zero_copy)]
+#[repr(C, packed)]
 pub struct LongOrderbook {
     pub header: SlabHeader,
     pub nodes: [SlabNode; MAX_ORDERS],
 }
 
-#[account]
-#[derive(InitSpace)]
+#[account(zero_copy)]
+#[repr(C, packed)]
 pub struct ShortOrderbook {
     pub header: SlabHeader,
     pub nodes: [SlabNode; MAX_ORDERS],

@@ -11,8 +11,8 @@ use anchor_lang::prelude::*;
 pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -> Result<()> {
     let request_queue = &mut ctx.accounts.request_queue.load_mut()?;
     let event_queue = &mut ctx.accounts.event_queue.load_mut()?;
-    let short_orderbook = &mut ctx.accounts.short_orderbook;
-    let long_orderbook = &mut ctx.accounts.long_orderbook;
+    let short_orderbook = &mut ctx.accounts.short_orderbook.load_mut()?;
+    let long_orderbook = &mut ctx.accounts.long_orderbook.load_mut()?;
 
     require!(
         request_queue.header.count > 0,

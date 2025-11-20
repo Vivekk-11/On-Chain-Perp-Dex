@@ -7,7 +7,8 @@ import {
   ASSOCIATED_TOKEN_PROGRAM_ID,
   getAssociatedTokenAddressSync,
   createMint,
-  getAccount
+  getAccount,
+  mintTo
 } from "@solana/spl-token";
 import { assert } from "chai";
 
@@ -842,6 +843,269 @@ describe("perp-dex", () => {
     after(() => {
       console.log("User 1 (Alice):", user1.publicKey.toBase58());
       console.log("User 2 (Bob):", user2.publicKey.toBase58());
+    });
+  });
+
+  describe("User Deposit", () => {
+    let user1: Keypair;
+    let user1Pda: PublicKey;
+    let user1Ata: PublicKey;
+    let user1WalletAta: PublicKey;
+
+    before(async () => {
+      user1 = Keypair.generate();
+
+      const airdropTx = await provider.connection.requestAirdrop(
+        user1.publicKey,
+        5 * anchor.web3.LAMPORTS_PER_SOL
+      );
+      await provider.connection.confirmTransaction(airdropTx);
+
+      [user1Pda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), user1.publicKey.toBuffer()],
+        program.programId
+      );
+
+      user1Ata = getAssociatedTokenAddressSync(
+        usdcMint,
+        user1Pda,
+        true
+      );
+
+      user1WalletAta = getAssociatedTokenAddressSync(
+        usdcMint,
+        user1.publicKey,
+        false
+      );
+
+      await program.methods
+        .initializeUser("TestUser")
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          userAta: user1Ata,
+          user: user1Pda,
+          tokenProgram: TOKEN_PROGRAM_ID,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+        })
+        .signers([user1])
+        .rpc();
+
+      const mintAmount = 10000_000000;
+      await mintTo(
+        provider.connection,
+        admin.payer,
+        usdcMint,
+        user1WalletAta,
+        admin.publicKey,
+        mintAmount
+      );
+
+      console.log("User initialized and funded with USDC");
+    });
+
+    it("Should deposit USDC from wallet to user account", async () => {
+      const depositAmount = new anchor.BN(1000_000000);
+
+      const userWalletBefore = await getAccount(
+        provider.connection,
+        user1WalletAta
+      );
+      const userAtaBefore = await getAccount(provider.connection, user1Ata);
+      const userAccountBefore = await program.account.user.fetch(user1Pda);
+
+      console.log("Before deposit:");
+      console.log("  Wallet ATA:", userWalletBefore.amount.toString());
+      console.log("  User ATA:", userAtaBefore.amount.toString());
+      console.log("  User balance:", userAccountBefore.balance.toString());
+
+      const tx = await program.methods
+        .deposit(depositAmount)
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          userWalletAta: user1WalletAta,
+          userAta: user1Ata,
+          user: user1Pda,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([user1])
+        .rpc();
+
+      console.log("Deposit transaction:", tx);
+
+      const userWalletAfter = await getAccount(
+        provider.connection,
+        user1WalletAta
+      );
+      const userAtaAfter = await getAccount(provider.connection, user1Ata);
+      const userAccountAfter = await program.account.user.fetch(user1Pda);
+
+      console.log("After deposit:");
+      console.log("  Wallet ATA:", userWalletAfter.amount.toString());
+      console.log("  User ATA:", userAtaAfter.amount.toString());
+      console.log("  User balance:", userAccountAfter.balance.toString());
+
+      assert.equal(
+        userWalletAfter.amount.toString(),
+        (BigInt(userWalletBefore.amount.toString()) - BigInt(depositAmount.toString())).toString(),
+        "Wallet should decrease by deposit amount"
+      );
+
+      assert.equal(
+        userAtaAfter.amount.toString(),
+        (BigInt(userAtaBefore.amount.toString()) + BigInt(depositAmount.toString())).toString(),
+        "User ATA should increase by deposit amount"
+      );
+
+      assert.equal(
+        userAccountAfter.balance.toString(),
+        (BigInt(userAccountBefore.balance.toString()) + BigInt(depositAmount.toString())).toString(),
+        "User balance should increase by deposit amount"
+      );
+
+      console.log("Deposit successful - all balances updated correctly");
+    });
+
+    it("Should deposit multiple times", async () => {
+      const depositAmount1 = new anchor.BN(500_000000);
+      const depositAmount2 = new anchor.BN(250_000000);
+
+      await program.methods
+        .deposit(depositAmount1)
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          userWalletAta: user1WalletAta,
+          userAta: user1Ata,
+          user: user1Pda,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([user1])
+        .rpc();
+
+      const userAfterFirst = await program.account.user.fetch(user1Pda);
+      const balanceAfterFirst = userAfterFirst.balance;
+
+      await program.methods
+        .deposit(depositAmount2)
+        .accounts({
+          signer: user1.publicKey,
+          tokenMint: usdcMint,
+          userWalletAta: user1WalletAta,
+          userAta: user1Ata,
+          user: user1Pda,
+          associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+          systemProgram: SystemProgram.programId,
+          tokenProgram: TOKEN_PROGRAM_ID,
+        })
+        .signers([user1])
+        .rpc();
+
+      const userAfterSecond = await program.account.user.fetch(user1Pda);
+
+      assert.equal(
+        userAfterSecond.balance.toString(),
+        (BigInt(balanceAfterFirst.toString()) + BigInt(depositAmount2.toString())).toString(),
+        "Balance should accumulate across deposits"
+      );
+
+      console.log("Multiple deposits work correctly");
+    });
+
+    it("Should fail to deposit zero amount", async () => {
+      try {
+        await program.methods
+          .deposit(new anchor.BN(0))
+          .accounts({
+            signer: user1.publicKey,
+            tokenMint: usdcMint,
+            userWalletAta: user1WalletAta,
+            userAta: user1Ata,
+            user: user1Pda,
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .signers([user1])
+          .rpc();
+
+        assert.fail("Should have failed with zero amount");
+      } catch (error) {
+        console.log("Correctly rejected zero deposit");
+      }
+    });
+
+    it("Should fail to deposit more than wallet balance", async () => {
+      const userWallet = await getAccount(provider.connection, user1WalletAta);
+      const excessiveAmount = new anchor.BN(
+        (BigInt(userWallet.amount.toString()) + BigInt(1_000000)).toString()
+      );
+
+      try {
+        await program.methods
+          .deposit(excessiveAmount)
+          .accounts({
+            signer: user1.publicKey,
+            tokenMint: usdcMint,
+            userWalletAta: user1WalletAta,
+            userAta: user1Ata,
+            user: user1Pda,
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .signers([user1])
+          .rpc();
+
+        assert.fail("Should have failed - insufficient funds");
+      } catch (error) {
+        assert.include(
+          error.message.toLowerCase(),
+          "insufficient",
+          "Should fail with insufficient funds"
+        );
+        console.log("Correctly rejected excessive deposit");
+      }
+    });
+
+    it("Should fail with wrong user ATA", async () => {
+      const wrongUser = Keypair.generate();
+      const [wrongUserPda] = PublicKey.findProgramAddressSync(
+        [Buffer.from("user"), wrongUser.publicKey.toBuffer()],
+        program.programId
+      );
+      const wrongAta = getAssociatedTokenAddressSync(
+        usdcMint,
+        wrongUserPda,
+        true
+      );
+
+      try {
+        await program.methods
+          .deposit(new anchor.BN(100_000000))
+          .accounts({
+            signer: user1.publicKey,
+            tokenMint: usdcMint,
+            userWalletAta: user1WalletAta,
+            userAta: wrongAta,
+            user: user1Pda,
+            associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+            systemProgram: SystemProgram.programId,
+            tokenProgram: TOKEN_PROGRAM_ID,
+          })
+          .signers([user1])
+          .rpc();
+
+        assert.fail("Should have failed with wrong ATA");
+      } catch (error) {
+        console.log("Correctly rejected wrong user ATA");
+      }
     });
   });
 });

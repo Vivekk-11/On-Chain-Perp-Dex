@@ -2,7 +2,7 @@ use crate::state::queue::{Side, Type};
 use anchor_lang::prelude::*;
 use bytemuck::{Pod, Zeroable};
 
-pub const MAX_ORDERS_IN_POSITION: usize = 1024;
+pub const MAX_ORDERS_IN_POSITION: usize = 50; // TODO: change this!
 
 #[account]
 #[derive(InitSpace)]
@@ -12,7 +12,7 @@ pub struct User {
     pub user_ata: Pubkey,
     pub balance: u64,
     pub locked_balance: u64,
-    pub owner: Pubkey
+    pub owner: Pubkey,
 }
 
 #[repr(C, packed)]

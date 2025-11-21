@@ -11,8 +11,8 @@ use crate::state::{
     user::{Position, User},
 };
 
-#[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
-#[instruction(market_symbol: String)]
+#[derive(Accounts)]
+#[instruction(leverage: u64, margin: u64, market_symbol: String)]
 pub struct PlaceOrder<'info> {
     #[account(mut)]
     pub signer: Signer<'info>,
@@ -27,7 +27,6 @@ pub struct PlaceOrder<'info> {
     pub user: Account<'info, User>,
 
     #[account(
-        mut,
         seeds = [b"market", market_symbol.as_bytes()],
         bump
     )]
@@ -41,7 +40,6 @@ pub struct PlaceOrder<'info> {
     pub request_queue: AccountLoader<'info, RequestQueue>,
 
     #[account(
-        mut,
         seeds = [b"global-config"],
         bump  
     )]
@@ -49,26 +47,18 @@ pub struct PlaceOrder<'info> {
 
     #[account(
         init_if_needed,
-        payer = user,
+        payer = signer,
         seeds = [b"user-position", user.key().as_ref(), market.key().as_ref()],
-        space= 8 + std::mem::size_of::<Position>(),
+        space = 8 + std::mem::size_of::<Position>(),
         bump
     )]
     pub user_positions: AccountLoader<'info, Position>,
 
     #[account(
-        mut,
         associated_token::mint = token_mint,
-        associated_token:: authority = user,
+        associated_token::authority = user,
     )]
     pub user_ata: Account<'info, TokenAccount>,
-
-    #[account(
-        mut,
-        associated_token::mint = token_mint,
-        associated_token:: authority = global_config,
-    )]
-    pub margin_pool: Account<'info, TokenAccount>,
 
     pub system_program: Program<'info, System>,
     pub token_program: Program<'info, Token>,

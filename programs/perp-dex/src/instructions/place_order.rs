@@ -5,13 +5,12 @@ use crate::{
     state::queue::{RequestItem, Side, Type},
 };
 use anchor_lang::prelude::*;
-use anchor_spl::associated_token::get_associated_token_address;
 
 pub fn handler(
     ctx: Context<PlaceOrder>,
     leverage: u64,
     margin: u64,
-    market_symbol: u8,
+    market_symbol: String,
     limit_price: Option<u64>,
     side: Side,
     order_type: Type,
@@ -23,8 +22,6 @@ pub fn handler(
     // TODO: check tick size, step size and min order notional!
     // TODO: re-think about should we just lock the margin (and cut the margin from the balance) or not!
 
-    let expected_ata = get_associated_token_address(&ctx.accounts.token_mint.key(), &user.key());
-
     let position_size = margin
         .checked_mul(leverage)
         .ok_or(ErrorCode::InvalidCalculation)?;
@@ -34,11 +31,6 @@ pub fn handler(
         .ok_or(ErrorCode::InvalidCalculation)?
         .checked_div(position_size)
         .ok_or(ErrorCode::InvalidCalculation)?;
-
-    require!(
-        ctx.accounts.user_ata.key() == expected_ata,
-        ErrorCode::InvalidATA
-    );
 
     require!(user.balance >= margin, ErrorCode::BalanceTooLow);
 
@@ -57,6 +49,11 @@ pub fn handler(
     let clock = Clock::get()?;
     let ts = clock.epoch;
 
+    let bytes = market_symbol.as_bytes();
+    let mut dst = [0u8; 16];
+    let len = bytes.len().min(16);
+    dst[..len].copy_from_slice(&bytes[..len]);
+
     let request_item = RequestItem {
         owner: user.key(),
         initial_margin: margin,
@@ -64,14 +61,16 @@ pub fn handler(
         side,
         order_type,
         leverage,
-        market_symbol,
+        market_symbol: dst,
         ts,
     };
 
     let tail_index = request_queue.header.tail as usize;
 
+    let next_tail = (request_queue.header.tail + 1) % request_queue.header.capacity;
+
     require!(
-        request_queue.header.count < request_queue.header.capacity,
+        next_tail != request_queue.header.head,
         ErrorCode::RequestQueueIsFull
     );
 

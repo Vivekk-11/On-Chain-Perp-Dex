@@ -55,7 +55,7 @@ pub struct RequestItem {
     pub ts: u64,
     pub side: Side,
     pub order_type: Type,
-    pub market_symbol: u8,
+    pub market_symbol: [u8; 16],
 }
 
 #[repr(C, packed)]
@@ -78,7 +78,7 @@ pub struct FillEvent {
     pub maker_order_status: OrderStatus,
     pub side: Side,
     pub order_type: Type,
-    pub market_symbol: u8,
+    pub market_symbol: [u8; 16],
     pub has_maker: u8,
 }
 
@@ -97,7 +97,7 @@ pub struct EventQueue {
 }
 
 impl EventQueue {
-    pub fn add_fill(&mut self, fill_event: FillEvent, market_symbol: &u8) -> Result<()> {
+    pub fn add_fill(&mut self, fill_event: FillEvent, market_symbol: &[u8; 16]) -> Result<()> {
         require!(
             self.header.count < self.header.capacity,
             ErrorCode::EventQueueIsFull
@@ -110,7 +110,7 @@ impl EventQueue {
         self.header.count += 1;
 
         emit!(SettleOrderEvent {
-            market_symbol: market_symbol.to_string(),
+            market_symbol: *market_symbol,
             taker_order_id: fill_event.taker_order_id,
             taker: fill_event.taker,
             maker_order_id: if fill_event.has_maker == 1 {

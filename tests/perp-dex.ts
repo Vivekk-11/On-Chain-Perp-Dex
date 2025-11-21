@@ -2,10 +2,8 @@ import * as anchor from "@coral-xyz/anchor";
 import BN from "bn.js";
 import { Program } from "@coral-xyz/anchor";
 import type { PerpDex } from "../target/types/perp_dex";
-import { PublicKey, Keypair, SystemProgram } from "@solana/web3.js";
+import { PublicKey, Keypair } from "@solana/web3.js";
 import {
-    TOKEN_PROGRAM_ID,
-    ASSOCIATED_TOKEN_PROGRAM_ID,
     getAssociatedTokenAddressSync,
     createMint,
     getAccount,
@@ -748,8 +746,8 @@ describe("perp-dex", () => {
             const walletAtaAccount = await getOrCreateAssociatedTokenAccount(
                 provider.connection,
                 admin.payer,
-                usdcMint,         
-                user1.publicKey   
+                usdcMint,
+                user1.publicKey
             );
             user1WalletAta = walletAtaAccount.address;
 
@@ -944,373 +942,329 @@ describe("perp-dex", () => {
         });
     });
 
-    //   describe("Place Order", () => {
-    //     let user1: Keypair;
-    //     let user1Pda: PublicKey;
-    //     let user1Ata: PublicKey;
-    //     let user1WalletAta: PublicKey;
-    //     const marketSymbol = "BTC-USD";
-    //     let market: PublicKey;
-    //     let requestQueue: PublicKey;
-    //     let globalConfig: PublicKey;
-    //     let marginPool: PublicKey;
+    describe("Place Order", () => {
+        let user1: Keypair;
+        let user1Pda: PublicKey;
+        let user1Ata: PublicKey;
+        let user1WalletAta: PublicKey;
+        const marketSymbol = "BTC-USD";
+        let market: PublicKey;
+        let requestQueue: PublicKey;
+        let globalConfig: PublicKey;
+        let marginPool: PublicKey;
 
-    //     before(async () => {
-    //       user1 = Keypair.generate();
+        before(async () => {
+            user1 = Keypair.generate();
 
-    //       const airdropTx = await provider.connection.requestAirdrop(
-    //         user1.publicKey,
-    //         5 * anchor.web3.LAMPORTS_PER_SOL
-    //       );
-    //       await provider.connection.confirmTransaction(airdropTx);
+            const airdropTx = await provider.connection.requestAirdrop(
+                user1.publicKey,
+                5 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(airdropTx);
 
-    //       [user1Pda] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user"), user1.publicKey.toBuffer()],
-    //         program.programId
-    //       );
+            [user1Pda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), user1.publicKey.toBuffer()],
+                program.programId
+            );
 
-    //       user1Ata = getAssociatedTokenAddressSync(usdcMint, user1Pda, true);
-    //       user1WalletAta = getAssociatedTokenAddressSync(usdcMint, user1.publicKey, false);
+            user1Ata = getAssociatedTokenAddressSync(
+                usdcMint,
+                user1Pda,
+                true
+            );
 
-    //       await program.methods
-    //         .initializeUser("Trader1")
-    //         .accounts({
-    //           signer: user1.publicKey,
-    //           tokenMint: usdcMint,
-    //           userAta: user1Ata,
-    //           user: user1Pda,
-    //           tokenProgram: TOKEN_PROGRAM_ID,
-    //           associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //           systemProgram: SystemProgram.programId,
-    //         })
-    //         .signers([user1])
-    //         .rpc();
+            const walletAtaAccount = await getOrCreateAssociatedTokenAccount(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user1.publicKey
+            );
+            user1WalletAta = walletAtaAccount.address;
 
-    //       await mintTo(
-    //         provider.connection,
-    //         admin.payer,
-    //         usdcMint,
-    //         user1WalletAta,
-    //         admin.publicKey,
-    //         10000_000000
-    //       );
+            [globalConfig] = PublicKey.findProgramAddressSync(
+                [Buffer.from("global-config")],
+                program.programId
+            );
 
-    //       await program.methods
-    //         .deposit(new BN(5000_000000))
-    //         .accounts({
-    //           signer: user1.publicKey,
-    //           tokenMint: usdcMint,
-    //           userWalletAta: user1WalletAta,
-    //           userAta: user1Ata,
-    //           user: user1Pda,
-    //           associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //           systemProgram: SystemProgram.programId,
-    //           tokenProgram: TOKEN_PROGRAM_ID,
-    //         })
-    //         .signers([user1])
-    //         .rpc();
+            [market] = PublicKey.findProgramAddressSync(
+                [Buffer.from("market"), Buffer.from(marketSymbol)],
+                program.programId
+            );
 
-    //       [market] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("market"), Buffer.from(marketSymbol)],
-    //         program.programId
-    //       );
+            [requestQueue] = PublicKey.findProgramAddressSync(
+                [Buffer.from("request-queue")],
+                program.programId
+            );
 
-    //       [requestQueue] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("request-queue")],
-    //         program.programId
-    //       );
+            [marginPool] = PublicKey.findProgramAddressSync(
+                [Buffer.from("margin-pool"), globalConfig.toBuffer()],
+                program.programId
+            );
 
-    //       [globalConfig] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("global-config")],
-    //         program.programId
-    //       );
+            await program.methods
+                .initializeUser("Trader 1")
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
 
-    //       marginPool = getAssociatedTokenAddressSync(usdcMint, globalConfig, true);
+            const mintAmount = 10000_000000;
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user1WalletAta,
+                admin.publicKey,
+                mintAmount
+            );
 
-    //       console.log("User setup complete with 5,000 USDC deposited");
-    //     });
+            const depositAmount = 5000_000000;
+            await program.methods
+                .deposit(new BN(depositAmount))
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
 
-    //     it("Should place a long market order", async () => {
-    //       const [userPositions] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
-    //         program.programId
-    //       );
+            console.log("Trader 1 initialized and funded");
+            console.log("User balance after deposit:", depositAmount);
+        });
 
-    //       const orderParams = {
-    //         leverage: new BN(10),
-    //         margin: new BN(100_000000),
-    //         marketSymbol: marketSymbol,
-    //         side: { long: {} },
-    //         orderType: { market: {} },
-    //         limitPrice: null,
-    //       };
+        it("Should place a long market order", async () => {
+            const [userPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
 
-    //       console.log("Placing long market order:");
-    //       console.log("  Leverage:", orderParams.leverage.toString());
-    //       console.log("  Margin:", orderParams.margin.toString());
-    //       console.log("  Position size:", orderParams.leverage.toNumber() * orderParams.margin.toNumber());
+            const orderParams = {
+                leverage: new BN(10),
+                margin: new BN(100_000000),
+                marketSymbol: marketSymbol,
+                side: { long: {} },
+                orderType: { market: {} },
+                limitPrice: null,
+            };
 
-    //       const userBefore = await program.account.user.fetch(user1Pda);
-    //       const requestQueueBefore = await program.account.requestQueue.fetch(requestQueue);
+            console.log("Placing long market order:");
+            console.log("  Leverage:", orderParams.leverage.toString());
+            console.log("  Margin:", orderParams.margin.toString());
+            console.log("  Position size:", orderParams.leverage.toNumber() * orderParams.margin.toNumber());
 
-    //       console.log("Before order:");
-    //       console.log("  User balance:", userBefore.balance.toString());
-    //       console.log("  User locked balance:", userBefore.lockedBalance.toString());
-    //       console.log("  Request queue count:", requestQueueBefore.header.count);
+            const userBefore = await program.account.user.fetch(user1Pda);
+            const requestQueueBefore = await program.account.requestQueue.fetch(requestQueue);
 
-    //       const tx = await program.methods
-    //         .placeOrder(
-    //           orderParams.leverage,
-    //           orderParams.margin,
-    //           orderParams.marketSymbol,
-    //           orderParams.side,
-    //           orderParams.orderType,
-    //           orderParams.limitPrice
-    //         )
-    //         .accounts({
-    //           signer: user1.publicKey,
-    //           tokenMint: usdcMint,
-    //           user: user1Pda,
-    //           market: market,
-    //           requestQueue: requestQueue,
-    //           globalConfig: globalConfig,
-    //           userPositions: userPositions,
-    //           userAta: user1Ata,
-    //           marginPool: marginPool,
-    //           systemProgram: SystemProgram.programId,
-    //           tokenProgram: TOKEN_PROGRAM_ID,
-    //           associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //         })
-    //         .signers([user1])
-    //         .rpc();
+            console.log("Before order:");
+            console.log("  User balance:", userBefore.balance.toString());
+            console.log("  User locked balance:", userBefore.lockedBalance.toString());
+            console.log("  Request queue count:", requestQueueBefore.header.count);
 
-    //       console.log("Place order transaction:", tx);
+            const tx = await program.methods
+                .placeOrder(
+                    orderParams.leverage,
+                    orderParams.margin,
+                    orderParams.marketSymbol,
+                    orderParams.limitPrice,
+                    orderParams.side,
+                    orderParams.orderType
+                )
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
 
-    //       const userAfter = await program.account.user.fetch(user1Pda);
-    //       const requestQueueAfter = await program.account.requestQueue.fetch(requestQueue);
+            console.log("Place order transaction:", tx);
 
-    //       console.log("After order:");
-    //       console.log("  User balance:", userAfter.balance.toString());
-    //       console.log("  User locked balance:", userAfter.lockedBalance.toString());
-    //       console.log("  Request queue count:", requestQueueAfter.header.count);
+            const userAfter = await program.account.user.fetch(user1Pda);
+            const requestQueueAfter = await program.account.requestQueue.fetch(requestQueue);
 
-    //       assert.equal(
-    //         userAfter.balance.toString(),
-    //         (BigInt(userBefore.balance.toString()) - BigInt(orderParams.margin.toString())).toString(),
-    //         "Balance should decrease by margin amount"
-    //       );
+            console.log("After order:");
+            console.log("  User balance:", userAfter.balance.toString());
+            console.log("  User locked balance:", userAfter.lockedBalance.toString());
+            console.log("  Request queue count:", requestQueueAfter.header.count);
 
-    //       assert.equal(
-    //         userAfter.lockedBalance.toString(),
-    //         (BigInt(userBefore.lockedBalance.toString()) + BigInt(orderParams.margin.toString())).toString(),
-    //         "Locked balance should increase by margin amount"
-    //       );
+            assert.equal(
+                userAfter.balance.toString(),
+                (BigInt(userBefore.balance.toString()) - BigInt(orderParams.margin.toString())).toString(),
+                "Balance should decrease by margin amount"
+            );
 
-    //       assert.equal(
-    //         requestQueueAfter.header.count,
-    //         requestQueueBefore.header.count + 1,
-    //         "Request queue count should increase by 1"
-    //       );
+            assert.equal(
+                userAfter.lockedBalance.toString(),
+                (BigInt(userBefore.lockedBalance.toString()) + BigInt(orderParams.margin.toString())).toString(),
+                "Locked balance should increase by margin amount"
+            );
 
-    //       const requestItem = requestQueueAfter.items[requestQueueAfter.header.tail - 1];
-    //       assert.equal(
-    //         requestItem.owner.toBase58(),
-    //         user1.publicKey.toBase58(),
-    //         "Request owner should match"
-    //       );
-    //       assert.equal(
-    //         requestItem.initialMargin.toString(),
-    //         orderParams.margin.toString(),
-    //         "Request margin should match"
-    //       );
-    //       assert.equal(
-    //         requestItem.leverage.toString(),
-    //         orderParams.leverage.toString(),
-    //         "Request leverage should match"
-    //       );
+            assert.equal(
+                requestQueueAfter.header.count,
+                requestQueueBefore.header.count + 1,
+                "Request queue count should increase by 1"
+            );
 
-    //       console.log("Long market order placed successfully");
-    //     });
+            const requestItem = requestQueueAfter.items[requestQueueAfter.header.tail - 1];
+            assert.equal(
+                requestItem.owner.toBase58(),
+                user1Pda.toBase58(),
+                "Request owner should match"
+            );
+            assert.equal(
+                requestItem.initialMargin.toString(),
+                orderParams.margin.toString(),
+                "Request margin should match"
+            );
+            assert.equal(
+                requestItem.leverage.toString(),
+                orderParams.leverage.toString(),
+                "Request leverage should match"
+            );
 
-    //     it("Should place a short limit order", async () => {
-    //       const [userPositions] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
-    //         program.programId
-    //       );
+            console.log("Long market order placed successfully");
+        });
 
-    //       const orderParams = {
-    //         leverage: new BN(5),
-    //         margin: new BN(200_000000),
-    //         marketSymbol: marketSymbol,
-    //         side: { short: {} },
-    //         orderType: { limit: {} },
-    //         limitPrice: new BN(51000_000000),
-    //       };
+        it("Should place a short limit order", async () => {
+            const [userPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
 
-    //       const tx = await program.methods
-    //         .placeOrder(
-    //           orderParams.leverage,
-    //           orderParams.margin,
-    //           orderParams.marketSymbol,
-    //           orderParams.side,
-    //           orderParams.orderType,
-    //           orderParams.limitPrice
-    //         )
-    //         .accounts({
-    //           signer: user1.publicKey,
-    //           tokenMint: usdcMint,
-    //           user: user1Pda,
-    //           market: market,
-    //           requestQueue: requestQueue,
-    //           globalConfig: globalConfig,
-    //           userPositions: userPositions,
-    //           userAta: user1Ata,
-    //           marginPool: marginPool,
-    //           systemProgram: SystemProgram.programId,
-    //           tokenProgram: TOKEN_PROGRAM_ID,
-    //           associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //         })
-    //         .signers([user1])
-    //         .rpc();
+            const orderParams = {
+                leverage: new BN(5),
+                margin: new BN(200_000000),
+                marketSymbol: marketSymbol,
+                side: { short: {} },
+                orderType: { limit: {} },
+                limitPrice: new BN(51000_000000),
+            };
 
-    //       console.log("Short limit order placed:", tx);
+            const tx = await program.methods
+                .placeOrder(
+                    orderParams.leverage,
+                    orderParams.margin,
+                    orderParams.marketSymbol,
+                    orderParams.limitPrice,
+                    orderParams.side,
+                    orderParams.orderType
+                )
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
 
-    //       const requestQueueAfter = await program.account.requestQueue.fetch(requestQueue);
-    //       const requestItem = requestQueueAfter.items[requestQueueAfter.header.tail - 1];
+            console.log("Short limit order placed:", tx);
 
-    //       assert.deepEqual(requestItem.side, { short: {} });
-    //       console.log("Short limit order verified");
-    //     });
+            const requestQueueAfter = await program.account.requestQueue.fetch(requestQueue);
+            const requestItem = requestQueueAfter.items[requestQueueAfter.header.tail - 1];
 
-    //     it("Should fail to place order with insufficient balance", async () => {
-    //       const [userPositions] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
-    //         program.programId
-    //       );
+            assert.deepEqual(requestItem.side, { short: {} });
+            console.log("Short limit order verified");
+        });
 
-    //       const userAccount = await program.account.user.fetch(user1Pda);
-    //       const excessiveMargin = new BN(
-    //         (BigInt(userAccount.balance.toString()) + BigInt(1_000000)).toString()
-    //       );
+        it("Should fail to place order with insufficient balance", async () => {
+            const [userPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
 
-    //       try {
-    //         await program.methods
-    //           .placeOrder(
-    //             new BN(10),
-    //             excessiveMargin,
-    //             marketSymbol,
-    //             { long: {} },
-    //             { market: {} },
-    //             null
-    //           )
-    //           .accounts({
-    //             signer: user1.publicKey,
-    //             tokenMint: usdcMint,
-    //             user: user1Pda,
-    //             market: market,
-    //             requestQueue: requestQueue,
-    //             globalConfig: globalConfig,
-    //             userPositions: userPositions,
-    //             userAta: user1Ata,
-    //             marginPool: marginPool,
-    //             systemProgram: SystemProgram.programId,
-    //             tokenProgram: TOKEN_PROGRAM_ID,
-    //             associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //           })
-    //           .signers([user1])
-    //           .rpc();
+            const userAccount = await program.account.user.fetch(user1Pda);
+            const excessiveMargin = new BN(
+                (BigInt(userAccount.balance.toString()) + BigInt(1_000000)).toString()
+            );
 
-    //         assert.fail("Should have failed - insufficient balance");
-    //       } catch (error) {
-    //         console.log("Correctly rejected order with insufficient balance");
-    //       }
-    //     });
+            try {
+                await program.methods
+                    .placeOrder(
+                        new BN(10),
+                        excessiveMargin,
+                        marketSymbol,
+                        null,
+                        { long: {} },
+                        { market: {} },
+                    )
+                    .accounts({
+                        signer: user1.publicKey,
+                        tokenMint: usdcMint,
+                    })
+                    .signers([user1])
+                    .rpc();
 
-    //     it("Should fail to place limit order without price", async () => {
-    //       const [userPositions] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
-    //         program.programId
-    //       );
+                assert.fail("Should have failed - insufficient balance");
+            } catch (error) {
+                console.log("Correctly rejected order with insufficient balance");
+            }
+        });
 
-    //       try {
-    //         await program.methods
-    //           .placeOrder(
-    //             new BN(10),
-    //             new BN(100_000000),
-    //             marketSymbol,
-    //             { long: {} },
-    //             { limit: {} },
-    //             null
-    //           )
-    //           .accounts({
-    //             signer: user1.publicKey,
-    //             tokenMint: usdcMint,
-    //             user: user1Pda,
-    //             market: market,
-    //             requestQueue: requestQueue,
-    //             globalConfig: globalConfig,
-    //             userPositions: userPositions,
-    //             userAta: user1Ata,
-    //             marginPool: marginPool,
-    //             systemProgram: SystemProgram.programId,
-    //             tokenProgram: TOKEN_PROGRAM_ID,
-    //             associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //           })
-    //           .signers([user1])
-    //           .rpc();
+        it("Should fail to place limit order without price", async () => {
+            const [userPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
 
-    //         assert.fail("Should have failed - limit order needs price");
-    //       } catch (error) {
-    //         console.log("Correctly rejected limit order without price");
-    //       }
-    //     });
+            try {
+                await program.methods
+                    .placeOrder(
+                        new BN(10),
+                        new BN(100_000000),
+                        marketSymbol,
+                        null,
+                        { long: {} },
+                        { limit: {} },
+                    )
+                    .accounts({
+                        signer: user1.publicKey,
+                        tokenMint: usdcMint,
+                    })
+                    .signers([user1])
+                    .rpc();
 
-    //     it("Should fail with insufficient margin", async () => {
-    //       const [userPositions] = PublicKey.findProgramAddressSync(
-    //         [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
-    //         program.programId
-    //       );
+                assert.fail("Should have failed - limit order needs price");
+            } catch (error) {
+                console.log("Correctly rejected limit order without price");
+            }
+        });
 
-    //       const marketAccount = await program.account.market.fetch(market);
-    //       const requiredIm = marketAccount.requiredIm;
+        it("Should fail with insufficient margin", async () => {
+            const [userPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
 
-    //       const positionSize = new BN(1000_000000);
-    //       const leverage = new BN(100);
-    //       const insufficientMargin = new BN(1_000000);
+            const marketAccount = await program.account.market.fetch(market);
+            const requiredIm = marketAccount.requiredIm;
 
-    //       try {
-    //         await program.methods
-    //           .placeOrder(
-    //             leverage,
-    //             insufficientMargin,
-    //             marketSymbol,
-    //             { long: {} },
-    //             { market: {} },
-    //             null
-    //           )
-    //           .accounts({
-    //             signer: user1.publicKey,
-    //             tokenMint: usdcMint,
-    //             user: user1Pda,
-    //             market: market,
-    //             requestQueue: requestQueue,
-    //             globalConfig: globalConfig,
-    //             userPositions: userPositions,
-    //             userAta: user1Ata,
-    //             marginPool: marginPool,
-    //             systemProgram: SystemProgram.programId,
-    //             tokenProgram: TOKEN_PROGRAM_ID,
-    //             associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
-    //           })
-    //           .signers([user1])
-    //           .rpc();
+            const positionSize = new BN(1000_000000);
+            const leverage = new BN(100);
+            const insufficientMargin = new BN(1_000000);
 
-    //         assert.fail("Should have failed - insufficient margin");
-    //       } catch (error) {
-    //         console.log("Correctly rejected order with insufficient margin");
-    //       }
-    //     });
-    //   });
+            try {
+                await program.methods
+                    .placeOrder(
+                        leverage,
+                        insufficientMargin,
+                        marketSymbol,
+                        null,
+                        { long: {} },
+                        { market: {} },
+                    )
+                    .accounts({
+                        signer: user1.publicKey,
+                        tokenMint: usdcMint,
+                    })
+                    .signers([user1])
+                    .rpc();
+
+                assert.fail("Should have failed - insufficient margin");
+            } catch (error) {
+                console.log("Correctly rejected order with insufficient margin");
+            }
+        });
+    });
 
     //   describe("Cancel Order", () => {
     //     let user1: Keypair;

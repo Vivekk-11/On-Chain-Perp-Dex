@@ -13,6 +13,10 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
     let event_queue = &mut ctx.accounts.event_queue.load_mut()?;
     let short_orderbook = &mut ctx.accounts.short_orderbook.load_mut()?;
     let long_orderbook = &mut ctx.accounts.long_orderbook.load_mut()?;
+    let bytes = match_order_params._market_symbol.as_bytes();
+    let mut dst = [0u8; 16];
+    let len = bytes.len().min(16);
+    dst[..len].copy_from_slice(&bytes[..len]);
 
     require!(
         request_queue.header.count > 0,
@@ -118,10 +122,10 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 order_type: order.order_type,
                 maker_margin: maker_margin_for_fill,
                 maker_leverage: maker_leverage,
-                market_symbol: match_order_params._market_symbol,
+                market_symbol: dst,
                 has_maker: 1,
             },
-            &match_order_params._market_symbol,
+            &dst,
         )?;
     }
 
@@ -147,10 +151,10 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 order_type: order.order_type,
                 maker_leverage: 0,
                 maker_margin: 0,
-                market_symbol: match_order_params._market_symbol,
+                market_symbol: dst,
                 has_maker: 0,
             },
-            &match_order_params._market_symbol,
+            &dst,
         )?;
     }
 

@@ -70,7 +70,7 @@ pub struct MatchOrder<'info> {
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct MatchOrderParams {
-    pub _market_symbol: u8,
+    pub _market_symbol: String,
     pub _user_pubkey: Pubkey,
     pub order_id: u128,
     pub side: Side,

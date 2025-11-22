@@ -21,7 +21,7 @@ pub fn handler(ctx: Context<CancelOrder>, params: CancelOrderParams) -> Result<(
 
             let node = long_orderbook.node(idx);
 
-            require_keys_eq!(node.owner, user.key(), ErrorCode::UserPubkeyMismatch);
+            require_keys_eq!(node.owner, user.owner, ErrorCode::UserPubkeyMismatch);
 
             (idx, node.margin)
         }
@@ -32,7 +32,7 @@ pub fn handler(ctx: Context<CancelOrder>, params: CancelOrderParams) -> Result<(
 
             let node = short_orderbook.node(idx);
 
-            require_keys_eq!(node.owner, user.key(), ErrorCode::UserPubkeyMismatch);
+            require_keys_eq!(node.owner, user.owner, ErrorCode::UserPubkeyMismatch);
 
             (idx, node.margin)
         }

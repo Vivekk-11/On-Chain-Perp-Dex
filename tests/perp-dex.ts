@@ -1262,302 +1262,6 @@ describe("perp-dex", () => {
         });
     });
 
-    // describe("Cancel Order", () => {
-    //     let user1: Keypair;
-    //     let user1Pda: PublicKey;
-    //     let user1Ata: PublicKey;
-    //     const marketSymbol = "BTC-USD";
-    //     let market: PublicKey;
-    //     let longOrderbook: PublicKey;
-    //     let shortOrderbook: PublicKey;
-    //     let globalConfig: PublicKey;
-    //     let marginPool: PublicKey;
-    //     let userPositions: PublicKey;
-    //     let placedOrderId: BN;
-
-    //     before(async () => {
-    //         user1 = Keypair.generate();
-
-    //         const airdropTx = await provider.connection.requestAirdrop(
-    //             user1.publicKey,
-    //             5 * anchor.web3.LAMPORTS_PER_SOL
-    //         );
-    //         await provider.connection.confirmTransaction(airdropTx);
-
-    //         [user1Pda] = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("user"), user1.publicKey.toBuffer()],
-    //             program.programId
-    //         );
-
-    //         user1Ata = getAssociatedTokenAddressSync(usdcMint, user1Pda, true);
-
-    //         const walletAtaAccount = await getOrCreateAssociatedTokenAccount(
-    //             provider.connection,
-    //             admin.payer,
-    //             usdcMint,
-    //             user1.publicKey
-    //         );
-    //         const user1WalletAta = walletAtaAccount.address;
-
-    //         await program.methods
-    //             .initializeUser("CancelTestUser")
-    //             .accounts({
-    //                 signer: user1.publicKey,
-    //                 tokenMint: usdcMint,
-    //             })
-    //             .signers([user1])
-    //             .rpc();
-
-    //         await mintTo(
-    //             provider.connection,
-    //             admin.payer,
-    //             usdcMint,
-    //             user1WalletAta,
-    //             admin.publicKey,
-    //             10000_000000
-    //         );
-
-    //         await program.methods
-    //             .deposit(new BN(5000_000000))
-    //             .accounts({
-    //                 signer: user1.publicKey,
-    //                 tokenMint: usdcMint,
-    //             })
-    //             .signers([user1])
-    //             .rpc();
-
-    //         [market] = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("market"), Buffer.from(marketSymbol)],
-    //             program.programId
-    //         );
-
-    //         [longOrderbook] = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("long-orderbook"), market.toBuffer()],
-    //             program.programId
-    //         );
-
-    //         [shortOrderbook] = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("short-orderbook"), market.toBuffer()],
-    //             program.programId
-    //         );
-
-    //         [globalConfig] = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("global-config")],
-    //             program.programId
-    //         );
-
-    //         [userPositions] = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
-    //             program.programId
-    //         );
-
-    //         marginPool = getAssociatedTokenAddressSync(usdcMint, globalConfig, true);
-
-    //         const requestQueue = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("request-queue")],
-    //             program.programId
-    //         )[0];
-
-    //         await program.methods
-    //             .placeOrder(
-    //                 new BN(10),
-    //                 new BN(100_000000),
-    //                 marketSymbol,
-    //                 new BN(50000_000000),
-    //                 { long: {} },
-    //                 { limit: {} },
-    //             )
-    //             .accounts({
-    //                 signer: user1.publicKey,
-    //                 tokenMint: usdcMint,
-    //             })
-    //             .signers([user1])
-    //             .rpc();
-
-    //         placedOrderId = new BN(1);
-
-    //         console.log("Test setup complete - order placed");
-    //     });
-
-    //     it("Should cancel a long limit order", async () => {
-    //         const userBefore = await program.account.user.fetch(user1Pda);
-
-    //         console.log("Before cancel:");
-    //         console.log("  Balance:", userBefore.balance.toString());
-    //         console.log("  Locked balance:", userBefore.lockedBalance.toString());
-
-    //         const cancelParams = {
-    //             marketSymbol: marketSymbol,
-    //             orderId: placedOrderId,
-    //             side: { long: {} },
-    //         };
-
-    //         const tx = await program.methods
-    //             .cancelOrder(cancelParams)
-    //             .accounts({
-    //                 signer: user1.publicKey,
-    //                 tokenMint: usdcMint,
-    //             })
-    //             .signers([user1])
-    //             .rpc();
-
-    //         console.log("Cancel order transaction:", tx);
-
-    //         const userAfter = await program.account.user.fetch(user1Pda);
-
-    //         console.log("After cancel:");
-    //         console.log("  Balance:", userAfter.balance.toString());
-    //         console.log("  Locked balance:", userAfter.lockedBalance.toString());
-
-    //         assert.isTrue(
-    //             BigInt(userAfter.lockedBalance.toString()) <
-    //             BigInt(userBefore.lockedBalance.toString()),
-    //             "Locked balance should decrease"
-    //         );
-
-    //         assert.isTrue(
-    //             BigInt(userAfter.balance.toString()) >
-    //             BigInt(userBefore.balance.toString()),
-    //             "Balance should increase"
-    //         );
-
-    //         console.log("Order cancelled successfully - margin unlocked");
-    //     });
-
-    //     it("Should cancel a short limit order", async () => {
-    //         const requestQueue = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("request-queue")],
-    //             program.programId
-    //         )[0];
-
-    //         await program.methods
-    //             .placeOrder(
-    //                 new BN(5),
-    //                 new BN(200_000000),
-    //                 marketSymbol,
-    //                 new BN(52000_000000),
-    //                 { short: {} },
-    //                 { limit: {} },
-    //             )
-    //             .accounts({
-    //                 signer: user1.publicKey,
-    //                 tokenMint: usdcMint,
-    //             })
-    //             .signers([user1])
-    //             .rpc();
-
-    //         const shortOrderId = new BN(2);
-
-    //         const cancelParams = {
-    //             marketSymbol: marketSymbol,
-    //             orderId: shortOrderId,
-    //             side: { short: {} },
-    //         };
-
-    //         const tx = await program.methods
-    //             .cancelOrder(cancelParams)
-    //             .accounts({
-    //                 signer: user1.publicKey,
-    //                 tokenMint: usdcMint,
-    //             })
-    //             .signers([user1])
-    //             .rpc();
-
-    //         console.log("Short order cancelled:", tx);
-    //     });
-
-    //     it("Should fail to cancel non-existent order", async () => {
-    //         const nonExistentOrderId = new BN(999999);
-
-    //         const cancelParams = {
-    //             marketSymbol: marketSymbol,
-    //             orderId: nonExistentOrderId,
-    //             side: { long: {} },
-    //         };
-
-    //         try {
-    //             await program.methods
-    //                 .cancelOrder(cancelParams)
-    //                 .accounts({
-    //                     signer: user1.publicKey,
-    //                     tokenMint: usdcMint,
-    //                 })
-    //                 .signers([user1])
-    //                 .rpc();
-
-    //             assert.fail("Should have failed - order doesn't exist");
-    //         } catch (error) {
-    //             console.log("Correctly rejected non-existent order");
-    //         }
-    //     });
-
-    //     it("Should fail to cancel someone else's order", async () => {
-    //         const user2 = Keypair.generate();
-
-    //         const airdropTx = await provider.connection.requestAirdrop(
-    //             user2.publicKey,
-    //             2 * anchor.web3.LAMPORTS_PER_SOL
-    //         );
-    //         await provider.connection.confirmTransaction(airdropTx);
-
-    //         const [user2Pda] = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("user"), user2.publicKey.toBuffer()],
-    //             program.programId
-    //         );
-
-    //         const [user2Positions] = PublicKey.findProgramAddressSync(
-    //             [Buffer.from("user-position"), user2Pda.toBuffer(), market.toBuffer()],
-    //             program.programId
-    //         );
-
-    //         const user2Ata = getAssociatedTokenAddressSync(usdcMint, user2Pda, true);
-
-    //         const cancelParams = {
-    //             marketSymbol: marketSymbol,
-    //             orderId: placedOrderId,
-    //             side: { long: {} },
-    //         };
-
-    //         try {
-    //             await program.methods
-    //                 .cancelOrder(cancelParams)
-    //                 .accounts({
-    //                     signer: user2.publicKey,
-    //                     tokenMint: usdcMint,
-    //                 })
-    //                 .signers([user2])
-    //                 .rpc();
-
-    //             assert.fail("Should have failed - can't cancel someone else's order");
-    //         } catch (error) {
-    //             console.log("Correctly rejected unauthorized cancel");
-    //         }
-    //     });
-
-    //     it("Should fail to cancel with wrong side", async () => {
-    //         const cancelParams = {
-    //             marketSymbol: marketSymbol,
-    //             orderId: placedOrderId,
-    //             side: { short: {} },
-    //         };
-
-    //         try {
-    //             await program.methods
-    //                 .cancelOrder(cancelParams)
-    //                 .accounts({
-    //                     signer: user1.publicKey,
-    //                     tokenMint: usdcMint,
-    //                 })
-    //                 .signers([user1])
-    //                 .rpc();
-
-    //             assert.fail("Should have failed - wrong side");
-    //         } catch (error) {
-    //             console.log("Correctly rejected cancel with wrong side");
-    //         }
-    //     });
-    // });
-
     describe("Match Order - Market Orders", () => {
         let user1: Keypair;
         let user2: Keypair;
@@ -2187,6 +1891,373 @@ describe("perp-dex", () => {
                 "Limit order SHOULD be added to orderbook when unfilled"
             );
 
+        });
+    });
+
+    describe("Cancel Order", () => {
+        let user1: Keypair;
+        let user1Pda: PublicKey;
+        let user1WalletAta: PublicKey;
+
+        const marketSymbol = "BTC-USD";
+        let market: PublicKey;
+        let longOrderbook: PublicKey;
+        let shortOrderbook: PublicKey;
+        let globalConfig: PublicKey;
+        let userPositions: PublicKey;
+        let requestQueue: PublicKey;
+        let eventQueue: PublicKey;
+        let cranker: Keypair;
+
+        const resetRequestQueueIx = async () => {
+            await program.methods
+                .resetRequestQueue()
+                .accounts({
+                    admin: cranker.publicKey,
+                })
+                .signers([cranker])
+                .rpc();
+        };
+
+        before(async () => {
+            user1 = Keypair.generate();
+
+            const airdropTx = await provider.connection.requestAirdrop(
+                user1.publicKey,
+                5 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(airdropTx);
+
+            [user1Pda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), user1.publicKey.toBuffer()],
+                program.programId
+            );
+
+            const walletAtaAccount = await getOrCreateAssociatedTokenAccount(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user1.publicKey
+            );
+            user1WalletAta = walletAtaAccount.address;
+
+            await program.methods
+                .initializeUser("CancelTestUser")
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user1WalletAta,
+                admin.publicKey,
+                10000_000000
+            );
+
+            await program.methods
+                .deposit(new BN(5000_000000))
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+            [market] = PublicKey.findProgramAddressSync(
+                [Buffer.from("market"), Buffer.from(marketSymbol)],
+                program.programId
+            );
+
+            [longOrderbook] = PublicKey.findProgramAddressSync(
+                [Buffer.from("long-orderbook"), market.toBuffer()],
+                program.programId
+            );
+
+            [shortOrderbook] = PublicKey.findProgramAddressSync(
+                [Buffer.from("short-orderbook"), market.toBuffer()],
+                program.programId
+            );
+
+            [globalConfig] = PublicKey.findProgramAddressSync(
+                [Buffer.from("global-config")],
+                program.programId
+            );
+
+            [userPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            [requestQueue] = PublicKey.findProgramAddressSync(
+                [Buffer.from("request-queue")],
+                program.programId
+            );
+
+            [eventQueue] = PublicKey.findProgramAddressSync(
+                [Buffer.from("event-queue")],
+                program.programId
+            );
+
+            const marginPoolAta = await getOrCreateAssociatedTokenAccount(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                globalConfig,
+                true
+            );
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                marginPoolAta.address,
+                admin.publicKey,
+                10000_000000
+            );
+
+            cranker = Keypair.generate();
+            const crankerAirdrop = await provider.connection.requestAirdrop(
+                cranker.publicKey,
+                2 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(crankerAirdrop);
+
+        });
+
+        const placeAndRestLimitOrder = async (
+            side: "long" | "short",
+            price: BN,
+            margin: BN,
+            leverage: BN
+        ) => {
+            await resetRequestQueueIx();
+
+            await program.methods
+                .placeOrder(
+                    leverage,
+                    margin,
+                    marketSymbol,
+                    price,
+                    side === "long" ? { long: {} } : { short: {} },
+                    { limit: {} }
+                )
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+            const reqQueue = await program.account.requestQueue.fetch(requestQueue);
+            const headIndex = reqQueue.header.head;
+            const order = reqQueue.items[headIndex];
+
+            const [orderOwnerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), order.owner.toBuffer()],
+                program.programId
+            );
+            const [orderPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), orderOwnerPda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            await program.methods
+                .matchOrder({
+                    marketSymbol,
+                    userPubkey: order.owner,
+                    orderId: order.orderId,
+                    side: order.side,
+                    orderType: order.orderType,
+                    positionSize: new BN(1000_000000),
+                    ts: new BN(Date.now() / 1000),
+                })
+                .accountsStrict({
+                    offChainCranker: cranker.publicKey,
+                    market,
+                    longOrderbook,
+                    shortOrderbook,
+                    user: orderOwnerPda,
+                    userPositions: orderPositions,
+                    globalConfig,
+                    requestQueue,
+                    eventQueue,
+                })
+                .signers([cranker])
+                .rpc();
+
+            return order;
+        };
+
+        it("Should cancel a long limit order", async () => {
+            const order = await placeAndRestLimitOrder(
+                "long",
+                new BN(100000_000000),
+                new BN(100_000000),
+                new BN(10)
+            );
+
+            const userBefore = await program.account.user.fetch(user1Pda);
+
+            const cancelParams = {
+                marketSymbol,
+                orderId: order.orderId,
+                side: { long: {} },
+            };
+
+            await program.methods
+                .cancelOrder(cancelParams)
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+            const userAfter = await program.account.user.fetch(user1Pda);
+
+            assert.isTrue(
+                BigInt(userAfter.lockedBalance.toString()) <
+                BigInt(userBefore.lockedBalance.toString()),
+                "Locked balance should decrease"
+            );
+
+            assert.isTrue(
+                BigInt(userAfter.balance.toString()) >
+                BigInt(userBefore.balance.toString()),
+                "Balance should increase"
+            );
+
+        });
+
+        it("Should cancel a short limit order", async () => {
+            const order = await placeAndRestLimitOrder(
+                "short",
+                new BN(100000_000000),
+                new BN(200_000000),
+                new BN(5)
+            );
+
+            const cancelParams = {
+                marketSymbol,
+                orderId: order.orderId,
+                side: { short: {} },
+            };
+
+            const tx = await program.methods
+                .cancelOrder(cancelParams)
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+        });
+
+        it("Should fail to cancel non-existent order", async () => {
+            const nonExistentOrderId = new BN("999999999999999");
+
+            const cancelParams = {
+                marketSymbol,
+                orderId: nonExistentOrderId,
+                side: { long: {} },
+            };
+
+            try {
+                await program.methods
+                    .cancelOrder(cancelParams)
+                    .accounts({
+                        signer: user1.publicKey,
+                        tokenMint: usdcMint,
+                    })
+                    .signers([user1])
+                    .rpc();
+
+                assert.fail("Should have failed - order doesn't exist");
+            } catch (error) {
+                console.log("Correctly rejected non-existent order");
+            }
+        });
+
+        it("Should fail to cancel someone else's order", async () => {
+            const order = await placeAndRestLimitOrder(
+                "long",
+                new BN(100000_000000),
+                new BN(100_000000),
+                new BN(10)
+            );
+
+            const user2 = Keypair.generate();
+            const airdropTx = await provider.connection.requestAirdrop(
+                user2.publicKey,
+                2 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(airdropTx);
+
+            await program.methods
+                .initializeUser("CancelAttacker")
+                .accounts({
+                    signer: user2.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user2])
+                .rpc();
+
+            const cancelParams = {
+                marketSymbol,
+                orderId: order.orderId,
+                side: { long: {} },
+            };
+
+            try {
+                await program.methods
+                    .cancelOrder(cancelParams)
+                    .accounts({
+                        signer: user2.publicKey,
+                        tokenMint: usdcMint,
+                    })
+                    .signers([user2])
+                    .rpc();
+
+                assert.fail("Should have failed - can't cancel someone else's order");
+            } catch (error) {
+                console.log("Correctly rejected unauthorized cancel");
+            }
+        });
+
+        it("Should fail to cancel with wrong side", async () => {
+            const order = await placeAndRestLimitOrder(
+                "long",
+                new BN(100000_000000),
+                new BN(100_000000),
+                new BN(10)
+            );
+
+            const cancelParams = {
+                marketSymbol,
+                orderId: order.orderId,
+                side: { short: {} },
+            };
+
+            try {
+                await program.methods
+                    .cancelOrder(cancelParams)
+                    .accounts({
+                        signer: user1.publicKey,
+                        tokenMint: usdcMint,
+                    })
+                    .signers([user1])
+                    .rpc();
+
+                assert.fail("Should have failed - wrong side");
+            } catch (error) {
+                console.log("Correctly rejected cancel with wrong side");
+            }
         });
     });
 });

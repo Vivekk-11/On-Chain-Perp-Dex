@@ -7,13 +7,16 @@ use crate::{
     },
 };
 use anchor_lang::prelude::*;
+use anchor_spl::associated_token::spl_associated_token_account::solana_program::log::sol_log_compute_units;
 
 pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -> Result<()> {
+    sol_log_compute_units();
+
     let request_queue = &mut ctx.accounts.request_queue.load_mut()?;
+
     let event_queue = &mut ctx.accounts.event_queue.load_mut()?;
-    let short_orderbook = &mut ctx.accounts.short_orderbook.load_mut()?;
-    let long_orderbook = &mut ctx.accounts.long_orderbook.load_mut()?;
-    let bytes = match_order_params._market_symbol.as_bytes();
+
+    let bytes = match_order_params.market_symbol.as_bytes();
     let mut dst = [0u8; 16];
     let len = bytes.len().min(16);
     dst[..len].copy_from_slice(&bytes[..len]);
@@ -31,8 +34,18 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
         ErrorCode::OrderIdMismatch
     );
     require!(
-        order.owner == match_order_params._user_pubkey,
+        order.owner == match_order_params.user_pubkey,
         ErrorCode::UserPubkeyMismatch
+    );
+
+    require!(
+        order.side == match_order_params.side,
+        ErrorCode::SideMismatch
+    );
+
+    require!(
+        order.order_type == match_order_params.order_type,
+        ErrorCode::OrderTypeMismatch
     );
 
     request_queue.header.head = (request_queue.header.head + 1) % request_queue.header.capacity;
@@ -52,8 +65,16 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
     };
 
     let fills = match order.side {
-        Side::Long => short_orderbook.match_up_to_price(price_limit, position_size)?,
-        Side::Short => long_orderbook.match_down_to_price(price_limit, position_size)?,
+        Side::Long => {
+            let short_orderbook = &mut ctx.accounts.short_orderbook.load_mut()?;
+            let result = short_orderbook.match_up_to_price(price_limit, position_size)?;
+            result
+        }
+        Side::Short => {
+            let long_orderbook = &mut ctx.accounts.long_orderbook.load_mut()?;
+            let result = long_orderbook.match_down_to_price(price_limit, position_size)?;
+            result
+        }
     };
 
     let total_filled: u64 = fills.iter().map(|(_, _, qty, _)| qty).sum();
@@ -74,10 +95,12 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
         let (maker_order_id, maker_total_margin, maker_total_qty, maker_leverage) = match order.side
         {
             Side::Long => {
+                let short_orderbook = &mut ctx.accounts.short_orderbook.load_mut()?;
                 let node = short_orderbook.node(*idx);
                 (node.order_id, node.margin, node.qty, node.leverage)
             }
             Side::Short => {
+                let long_orderbook = &mut ctx.accounts.long_orderbook.load_mut()?;
                 let node = long_orderbook.node(*idx);
                 (node.order_id, node.margin, node.qty, node.leverage)
             }
@@ -96,8 +119,14 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
             .ok_or(ErrorCode::InvalidCalculation)? as u64;
 
         let maker_fully_filled = match order.side {
-            Side::Long => short_orderbook.reduce_qty(*idx, *qty)?,
-            Side::Short => long_orderbook.reduce_qty(*idx, *qty)?,
+            Side::Long => {
+                let short_orderbook = &mut ctx.accounts.short_orderbook.load_mut()?;
+                short_orderbook.reduce_qty(*idx, *qty)?
+            }
+            Side::Short => {
+                let long_orderbook = &mut ctx.accounts.long_orderbook.load_mut()?;
+                long_orderbook.reduce_qty(*idx, *qty)?
+            }
         };
 
         let maker_status = if maker_fully_filled {
@@ -111,7 +140,7 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 taker: order.owner,
                 taker_order_id: order.order_id,
                 maker: *maker,
-                maker_order_id: maker_order_id,
+                maker_order_id,
                 price: *price,
                 qty: *qty,
                 side: order.side,
@@ -121,7 +150,7 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 maker_order_status: maker_status,
                 order_type: order.order_type,
                 maker_margin: maker_margin_for_fill,
-                maker_leverage: maker_leverage,
+                maker_leverage,
                 market_symbol: dst,
                 has_maker: 1,
             },
@@ -158,56 +187,40 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
         )?;
     }
 
-    if remaining > 0 {
-        match order.order_type {
-            Type::Market => {
-                msg!(
-                    "Market order partially filled, remaining {} cancelled",
-                    remaining
-                );
+    if remaining > 0 && matches!(order.order_type, Type::Limit) {
+        let price = (order.order_id >> 64) as u64;
+        let remaining_margin = (order.initial_margin as u128)
+            .checked_mul(remaining as u128)
+            .ok_or(ErrorCode::InvalidCalculation)?
+            .checked_div(position_size as u128)
+            .ok_or(ErrorCode::InvalidCalculation)? as u64;
+
+        match order.side {
+            Side::Long => {
+                let long_orderbook = &mut ctx.accounts.long_orderbook.load_mut()?;
+                let idx = long_orderbook.allocate_node()?;
+                let node = long_orderbook.node_mut(idx);
+                node.price = price;
+                node.qty = remaining;
+                node.owner = order.owner;
+                node.order_id = order.order_id;
+                node.margin = remaining_margin;
+                node.leverage = order.leverage;
+
+                long_orderbook.insert_node(idx)?;
             }
-            Type::Limit => {
-                let price = (order.order_id >> 64) as u64;
-                let remaining_margin = (order.initial_margin as u128)
-                    .checked_mul(remaining as u128)
-                    .ok_or(ErrorCode::InvalidCalculation)?
-                    .checked_div(position_size as u128)
-                    .ok_or(ErrorCode::InvalidCalculation)?
-                    as u64;
+            Side::Short => {
+                let short_orderbook = &mut ctx.accounts.short_orderbook.load_mut()?;
+                let idx = short_orderbook.allocate_node()?;
+                let node = short_orderbook.node_mut(idx);
+                node.price = price;
+                node.qty = remaining;
+                node.owner = order.owner;
+                node.order_id = order.order_id;
+                node.margin = remaining_margin;
+                node.leverage = order.leverage;
 
-                match order.side {
-                    Side::Long => {
-                        let idx = long_orderbook.allocate_node()?;
-                        let node = long_orderbook.node_mut(idx);
-                        node.price = price;
-                        node.qty = remaining;
-                        node.owner = order.owner;
-                        node.order_id = order.order_id;
-                        node.margin = remaining_margin;
-                        node.leverage = order.leverage;
-
-                        long_orderbook.insert_node(idx)?;
-                    }
-                    Side::Short => {
-                        let idx = short_orderbook.allocate_node()?;
-                        let node = short_orderbook.node_mut(idx);
-                        node.price = price;
-                        node.qty = remaining;
-                        node.owner = order.owner;
-                        node.order_id = order.order_id;
-                        node.margin = remaining_margin;
-                        node.leverage = order.leverage;
-
-                        short_orderbook.insert_node(idx)?;
-                    }
-                }
-
-                msg!(
-                    "Added remaining {} to orderbook at price {} with {} margin",
-                    remaining,
-                    price,
-                    remaining_margin
-                );
+                short_orderbook.insert_node(idx)?;
             }
         }
     }

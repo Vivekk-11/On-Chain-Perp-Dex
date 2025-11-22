@@ -291,29 +291,35 @@ impl LongOrderbook {
     }
 
     pub fn match_down_to_price(
-        &mut self,
+        &self,
         min_price: u64,
         mut remaining_qty: u64,
     ) -> Result<Vec<(u32, u64, u64, Pubkey)>> {
         let mut fills = Vec::new();
+        let mut current_idx = self.best_index();
 
         while remaining_qty > 0 {
-            let best_idx = match self.best_index() {
-                Some(idx) => idx,
-                None => break,
+            let idx = match current_idx {
+                Some(i) => i,
+                None => {
+                    break;
+                }
             };
 
-            let node = self.node(best_idx);
+            let node = self.node(idx);
 
             if node.price < min_price {
                 break;
             }
 
             let fill_qty = remaining_qty.min(node.qty);
-
-            fills.push((best_idx, node.price, fill_qty, node.owner));
-
+            fills.push((idx, node.price, fill_qty, node.owner));
             remaining_qty -= fill_qty;
+            if fill_qty < node.qty {
+                break;
+            }
+
+            current_idx = self.successor(idx);
         }
 
         Ok(fills)
@@ -560,29 +566,37 @@ impl ShortOrderbook {
     }
 
     pub fn match_up_to_price(
-        &mut self,
+        &self,
         max_price: u64,
         mut remaining_qty: u64,
     ) -> Result<Vec<(u32, u64, u64, Pubkey)>> {
         let mut fills = Vec::new();
+        let mut current_idx = self.best_index();
 
         while remaining_qty > 0 {
-            let best_idx = match self.best_index() {
-                Some(idx) => idx,
-                None => break,
+            let idx = match current_idx {
+                Some(i) => i,
+                None => {
+                    break;
+                }
             };
 
-            let node = self.node(best_idx);
+            let node = self.node(idx);
 
-            if node.price > max_price {
+            if node.price < max_price {
                 break;
             }
 
             let fill_qty = remaining_qty.min(node.qty);
-
-            fills.push((best_idx, node.price, fill_qty, node.owner));
-
+            fills.push((idx, node.price, fill_qty, node.owner));
             remaining_qty -= fill_qty;
+
+
+            if fill_qty < node.qty {
+                break;
+            }
+
+            current_idx = self.successor(idx);
         }
 
         Ok(fills)

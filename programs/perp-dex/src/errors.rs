@@ -41,6 +41,12 @@ pub enum ErrorCode {
     #[msg("User Pubkey Should be Equal!")]
     UserPubkeyMismatch,
 
+    #[msg("Side in params does not match side in request queue item")]
+    SideMismatch,
+
+    #[msg("Order type in params does not match type in request queue item")]
+    OrderTypeMismatch,
+
     #[msg("User has too many orders!")]
     TooManyOrders,
 

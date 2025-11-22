@@ -23,7 +23,7 @@ pub struct EventQueueHeader {
     pub capacity: u16,
 }
 
-#[derive(Clone, Copy, Default, AnchorSerialize, AnchorDeserialize)]
+#[derive(Clone, Copy, Default, AnchorSerialize, AnchorDeserialize, Debug, PartialEq)]
 #[repr(u8)]
 pub enum Side {
     #[default]
@@ -34,7 +34,7 @@ pub enum Side {
 unsafe impl Pod for Side {}
 unsafe impl Zeroable for Side {}
 
-#[derive(Clone, Copy, Default, AnchorSerialize, AnchorDeserialize)]
+#[derive(Clone, Copy, Default, AnchorSerialize, AnchorDeserialize, Debug, PartialEq)]
 #[repr(u8)]
 pub enum Type {
     #[default]

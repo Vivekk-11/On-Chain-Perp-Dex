@@ -1,19 +1,19 @@
 use crate::state::{
     global_config::GlobalConfig,
     market::{LongOrderbook, Market, ShortOrderbook},
-    queue::{EventQueue, RequestQueue, Side},
+    queue::{EventQueue, RequestQueue, Side, Type},
     user::{Position, User},
 };
 use anchor_lang::prelude::*;
 
 #[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
-#[instruction(market_symbol: String, user_pubkey: Pubkey)]
+#[instruction(params: MatchOrderParams)]
 pub struct MatchOrder<'info> {
     pub off_chain_cranker: Signer<'info>,
 
     #[account(
         mut,
-        seeds = [b"market", market_symbol.as_bytes()],
+        seeds = [b"market", params.market_symbol.as_bytes()],
         bump
     )]
     pub market: Account<'info, Market>,
@@ -34,7 +34,7 @@ pub struct MatchOrder<'info> {
 
     #[account(
         mut,
-        seeds = [b"user", user_pubkey.as_ref()],
+        seeds = [b"user", params.user_pubkey.as_ref()],
         bump
     )]
     pub user: Account<'info, User>,
@@ -70,10 +70,11 @@ pub struct MatchOrder<'info> {
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]
 pub struct MatchOrderParams {
-    pub _market_symbol: String,
-    pub _user_pubkey: Pubkey,
+    pub market_symbol: String,
+    pub user_pubkey: Pubkey,
     pub order_id: u128,
     pub side: Side,
+    pub order_type: Type,
     pub position_size: u128,
     pub ts: u64,
 }

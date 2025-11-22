@@ -1,6 +1,6 @@
 use anchor_lang::prelude::*;
 
-use crate::contexts::initialize_market::InitializeMarket;
+use crate::{contexts::initialize_market::InitializeMarket, state::market::NULL};
 
 pub fn handler(
     ctx: Context<InitializeMarket>,
@@ -17,6 +17,18 @@ pub fn handler(
     min_order_notional: u64,
 ) -> Result<()> {
     let market = &mut ctx.accounts.market;
+    let long_orderbook = &mut ctx.accounts.long_orderbook.load_init()?;
+    let short_orderbook = &mut ctx.accounts.short_orderbook.load_init()?;
+
+    long_orderbook.header.bump_index = 0;
+    long_orderbook.header.free_head = NULL;
+    long_orderbook.header.root = NULL;
+    long_orderbook.header.leaf_count = 0;
+
+    short_orderbook.header.bump_index = 0;
+    short_orderbook.header.free_head = NULL;
+    short_orderbook.header.root = NULL;
+    short_orderbook.header.leaf_count = 0;
 
     market.long = ctx.accounts.long_orderbook.key();
     market.short = ctx.accounts.short_orderbook.key();

@@ -30,7 +30,7 @@ pub struct InitializeMarket<'info> {
     #[account(
         init_if_needed,
         payer = admin,
-        seeds = [b"long-orderbook", symbol.as_bytes()],
+        seeds = [b"long-orderbook", market.key().as_ref()],
         space = 8 + std::mem::size_of::<LongOrderbook>(),
         bump
     )]
@@ -39,7 +39,7 @@ pub struct InitializeMarket<'info> {
     #[account(
         init_if_needed,
         payer = admin,
-        seeds = [b"short-orderbook", symbol.as_bytes()],
+        seeds = [b"short-orderbook", market.key().as_ref()],
         space = 8 + std::mem::size_of::<ShortOrderbook>(),
         bump
     )]

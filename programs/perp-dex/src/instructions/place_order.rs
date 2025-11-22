@@ -43,7 +43,7 @@ pub fn handler(
 
     let order_id = match order_type {
         Type::Limit => encode_order_id(limit_price.ok_or(ErrorCode::InvalidAmount)? as u128, seq),
-        Type::Market => seq as u128,
+        Type::Market => encode_order_id(0, seq),
     };
 
     let clock = Clock::get()?;
@@ -55,7 +55,7 @@ pub fn handler(
     dst[..len].copy_from_slice(&bytes[..len]);
 
     let request_item = RequestItem {
-        owner: user.key(),
+        owner: ctx.accounts.signer.key(),
         initial_margin: margin,
         order_id,
         side,

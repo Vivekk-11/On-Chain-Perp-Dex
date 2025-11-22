@@ -15,6 +15,7 @@ use contexts::match_order::*;
 use contexts::place_order::*;
 use contexts::settle_order::*;
 use contexts::user_deposit::*;
+use contexts::reset_request_queue::*;
 
 use crate::state::queue::{Side, Type};
 
@@ -22,6 +23,8 @@ declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
 #[program]
 pub mod perp_dex {
+    use crate::contexts::reset_request_queue::ResetRequestQueue;
+
     use super::*;
 
     pub fn initialize_global(
@@ -120,6 +123,10 @@ pub mod perp_dex {
 
     pub fn cancel_order(ctx: Context<CancelOrder>, params: CancelOrderParams) -> Result<()> {
         instructions::cancel_order::handler(ctx, params)
+    }
+
+    pub fn reset_request_queue(ctx: Context<ResetRequestQueue>) -> Result<()> {
+        instructions::reset_request_queue::handler(ctx)
     }
 
     // TODO: update market, only last oracle price and last oracle updated ts

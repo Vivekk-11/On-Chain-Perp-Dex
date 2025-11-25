@@ -13,9 +13,11 @@ use contexts::initialize_market::*;
 use contexts::initialize_user::*;
 use contexts::match_order::*;
 use contexts::place_order::*;
+use contexts::reset_event_queue::*;
+use contexts::reset_orderbooks::*;
+use contexts::reset_request_queue::*;
 use contexts::settle_order::*;
 use contexts::user_deposit::*;
-use contexts::reset_request_queue::*;
 
 use crate::state::queue::{Side, Type};
 
@@ -23,8 +25,6 @@ declare_id!("BjFRKRUVJjtv8BsaLW8rnJtMt7pus7LzK2ARBdsuEo8H");
 
 #[program]
 pub mod perp_dex {
-    use crate::contexts::reset_request_queue::ResetRequestQueue;
-
     use super::*;
 
     pub fn initialize_global(
@@ -127,6 +127,14 @@ pub mod perp_dex {
 
     pub fn reset_request_queue(ctx: Context<ResetRequestQueue>) -> Result<()> {
         instructions::reset_request_queue::handler(ctx)
+    }
+
+    pub fn reset_event_queue(ctx: Context<ResetEventQueue>) -> Result<()> {
+        instructions::reset_event_queue::handler(ctx)
+    }
+
+    pub fn reset_orderbooks(ctx: Context<ResetOrderBooks>, market_symbol: String) -> Result<()> {
+        instructions::reset_orderbooks::handler(ctx, market_symbol)
     }
 
     // TODO: update market, only last oracle price and last oracle updated ts

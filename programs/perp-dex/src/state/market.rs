@@ -34,6 +34,7 @@ pub struct SlabHeader {
 
 #[repr(C, packed)]
 #[zero_copy]
+#[derive(Default)]
 pub struct SlabNode {
     pub price: u64,
     pub qty: u64,
@@ -324,6 +325,17 @@ impl LongOrderbook {
 
         Ok(fills)
     }
+
+    pub fn clear(&mut self) {
+        self.header.leaf_count = 0;
+        self.header.free_head = NULL;
+        self.header.root = NULL;
+        self.header.bump_index = 0;
+
+        for node in self.nodes.iter_mut() {
+            *node = SlabNode::default();
+        }
+    }
 }
 
 impl ShortOrderbook {
@@ -583,14 +595,13 @@ impl ShortOrderbook {
 
             let node = self.node(idx);
 
-            if node.price < max_price {
+            if node.price > max_price {
                 break;
             }
 
             let fill_qty = remaining_qty.min(node.qty);
             fills.push((idx, node.price, fill_qty, node.owner));
             remaining_qty -= fill_qty;
-
 
             if fill_qty < node.qty {
                 break;
@@ -600,5 +611,16 @@ impl ShortOrderbook {
         }
 
         Ok(fills)
+    }
+
+    pub fn clear(&mut self) {
+        self.header.leaf_count = 0;
+        self.header.free_head = NULL;
+        self.header.root = NULL;
+        self.header.bump_index = 0;
+
+        for node in self.nodes.iter_mut() {
+            *node = SlabNode::default();
+        }
     }
 }

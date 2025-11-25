@@ -5,6 +5,10 @@ use crate::state::{
     user::{Position, User},
 };
 use anchor_lang::prelude::*;
+use anchor_spl::{
+    associated_token::AssociatedToken,
+    token::{Mint, Token, TokenAccount},
+};
 
 #[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
 #[instruction(params: MatchOrderParams)]
@@ -17,6 +21,9 @@ pub struct MatchOrder<'info> {
         bump
     )]
     pub market: Account<'info, Market>,
+
+    #[account(mut)]
+    pub token_mint: Account<'info, Mint>,
 
     #[account(
         mut,
@@ -41,6 +48,13 @@ pub struct MatchOrder<'info> {
 
     #[account(
         mut,
+        associated_token::mint = token_mint,
+        associated_token::authority = user,
+    )]
+    pub user_ata: Account<'info, TokenAccount>,
+
+    #[account(
+        mut,
         seeds = [b"user-position", user.key().as_ref(), market.key().as_ref()],
         bump
     )]
@@ -55,6 +69,15 @@ pub struct MatchOrder<'info> {
 
     #[account(
         mut,
+        token::mint = token_mint,
+        token::authority = global_config,
+        seeds = [b"margin-pool", global_config.key().as_ref()],
+        bump
+    )]
+    pub margin_pool: Account<'info, TokenAccount>,
+
+    #[account(
+        mut,
         seeds = [b"request-queue"],
         bump
     )]
@@ -66,6 +89,10 @@ pub struct MatchOrder<'info> {
         bump
     )]
     pub event_queue: AccountLoader<'info, EventQueue>,
+
+    pub token_program: Program<'info, Token>,
+    pub system_program: Program<'info, System>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
 }
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone)]

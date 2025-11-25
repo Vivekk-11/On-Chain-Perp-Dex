@@ -1,6 +1,5 @@
-
-use anchor_lang::prelude::*;
 use crate::state::queue::RequestQueue;
+use anchor_lang::prelude::*;
 
 #[derive(Accounts, AnchorDeserialize, AnchorSerialize)]
 pub struct ResetRequestQueue<'info> {

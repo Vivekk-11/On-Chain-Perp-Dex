@@ -1,4 +1,5 @@
 use crate::errors::ErrorCode;
+use crate::state::user::Order;
 use crate::{
     contexts::match_order::{MatchOrder, MatchOrderParams},
     state::{
@@ -7,14 +8,25 @@ use crate::{
     },
 };
 use anchor_lang::prelude::*;
-use anchor_spl::associated_token::spl_associated_token_account::solana_program::log::sol_log_compute_units;
+use anchor_spl::token;
 
 pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -> Result<()> {
-    sol_log_compute_units();
-
     let request_queue = &mut ctx.accounts.request_queue.load_mut()?;
-
     let event_queue = &mut ctx.accounts.event_queue.load_mut()?;
+    let margin_pool = &ctx.accounts.margin_pool;
+
+    let init_user_positions = &mut ctx.accounts.user_positions.load_init();
+    let mut_user_positions = &mut ctx.accounts.user_positions.load_mut()?;
+
+    let user_position = match init_user_positions {
+        Ok(pos) => pos,
+        Err(_) => {
+            let pos = mut_user_positions;
+            pos.owner = ctx.accounts.user.key();
+            pos.market = ctx.accounts.market.key();
+            pos
+        }
+    };
 
     let bytes = match_order_params.market_symbol.as_bytes();
     let mut dst = [0u8; 16];
@@ -152,39 +164,73 @@ pub fn handler(ctx: Context<MatchOrder>, match_order_params: MatchOrderParams) -
                 maker_margin: maker_margin_for_fill,
                 maker_leverage,
                 market_symbol: dst,
-                has_maker: 1,
             },
             &dst,
         )?;
     }
 
     if fills.is_empty() {
-        let price = match order.order_type {
-            Type::Limit => (order.order_id >> 64) as u64,
-            Type::Market => 0,
-        };
+        match order.order_type {
+            Type::Limit => {
+                let price = (order.order_id >> 64) as u64;
+                let order_idx = user_position.next_order_idx as usize;
 
-        event_queue.add_fill(
-            FillEvent {
-                taker: order.owner,
-                taker_order_id: order.order_id,
-                maker: Pubkey::default(),
-                maker_order_id: 0,
-                qty: position_size,
-                side: order.side,
-                taker_margin: order.initial_margin,
-                taker_leverage: order.leverage,
-                taker_order_status: status,
-                maker_order_status: OrderStatus::default(),
-                price,
-                order_type: order.order_type,
-                maker_leverage: 0,
-                maker_margin: 0,
-                market_symbol: dst,
-                has_maker: 0,
-            },
-            &dst,
-        )?;
+                user_position.orders[order_idx] = Order {
+                    order_id: order.order_id,
+                    order_type: order.order_type,
+                    ts: Clock::get()?.unix_timestamp,
+                    side: order.side,
+                    status: OrderStatus::Pending,
+                    qty: position_size,
+                    price,
+                };
+
+                user_position.next_order_idx += 1;
+                user_position.total_orders_placed += 1;
+            }
+            Type::Market => {
+                let order_idx = user_position.next_order_idx as usize;
+
+                user_position.orders[order_idx] = Order {
+                    order_id: order.order_id,
+                    order_type: order.order_type,
+                    ts: Clock::get()?.unix_timestamp,
+                    side: order.side,
+                    status: OrderStatus::Failed,
+                    price: 0,
+                    qty: position_size,
+                };
+
+                user_position.next_order_idx += 1;
+                user_position.total_orders_placed += 1;
+
+                let transfer_accounts = token::Transfer {
+                    from: margin_pool.to_account_info(),
+                    to: ctx.accounts.user_ata.to_account_info(),
+                    authority: ctx.accounts.global_config.to_account_info(),
+                };
+
+                let seeds = &[b"global-config".as_ref(), &[ctx.bumps.global_config]];
+                let signer_seeds = &[&seeds[..]];
+
+                let cpi_ctx = CpiContext::new_with_signer(
+                    ctx.accounts.token_program.to_account_info(),
+                    transfer_accounts,
+                    signer_seeds,
+                );
+
+                token::transfer(cpi_ctx, order.initial_margin)?;
+
+                ctx.accounts.user.balance = ctx
+                    .accounts
+                    .user
+                    .balance
+                    .checked_add(order.initial_margin)
+                    .ok_or(ErrorCode::InvalidCalculation)?;
+
+                return Ok(());
+            }
+        };
     }
 
     if remaining > 0 && matches!(order.order_type, Type::Limit) {

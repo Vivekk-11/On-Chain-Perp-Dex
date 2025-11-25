@@ -5,6 +5,7 @@ use crate::{
     state::queue::{RequestItem, Side, Type},
 };
 use anchor_lang::prelude::*;
+use anchor_spl::token;
 
 pub fn handler(
     ctx: Context<PlaceOrder>,
@@ -18,6 +19,7 @@ pub fn handler(
     let market = &ctx.accounts.market;
     let user = &mut ctx.accounts.user;
     let request_queue = &mut ctx.accounts.request_queue.load_mut()?;
+    let signer = &ctx.accounts.signer.key();
 
     // TODO: check tick size, step size and min order notional!
     // TODO: re-think about should we just lock the margin (and cut the margin from the balance) or not!
@@ -43,7 +45,7 @@ pub fn handler(
 
     let order_id = match order_type {
         Type::Limit => encode_order_id(limit_price.ok_or(ErrorCode::InvalidAmount)? as u128, seq),
-        Type::Market => encode_order_id(0, seq),
+        Type::Market => encode_order_id(0 as u128, seq),
     };
 
     let clock = Clock::get()?;
@@ -81,8 +83,23 @@ pub fn handler(
     request_queue.header.count += 1;
     request_queue.header.next_sequence_number += 1;
 
-    user.locked_balance += margin;
     user.balance -= margin;
+
+    let user_seeds = &[b"user", signer.as_ref(), &[ctx.bumps.user]];
+
+    let signer_seeds = &[&user_seeds[..]];
+
+    let transfer_accounts = token::Transfer {
+        from: ctx.accounts.user_ata.to_account_info(),
+        to: ctx.accounts.margin_pool.to_account_info(),
+        authority: user.to_account_info(),
+    };
+    let cpi_ctx = CpiContext::new_with_signer(
+        ctx.accounts.token_program.to_account_info(),
+        transfer_accounts,
+        signer_seeds,
+    );
+    token::transfer(cpi_ctx, margin)?;
 
     emit!(PlaceOrderEvent {
         order_id,

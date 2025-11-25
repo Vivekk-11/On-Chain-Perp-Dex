@@ -1,5 +1,8 @@
 use anchor_lang::prelude::*;
-use anchor_spl::token::{Mint, Token, TokenAccount};
+use anchor_spl::{
+    associated_token::AssociatedToken,
+    token::{Mint, Token, TokenAccount},
+};
 
 use crate::state::{
     global_config::GlobalConfig,
@@ -36,22 +39,22 @@ pub struct SettleOrder<'info> {
     )]
     pub taker_positions: AccountLoader<'info, Position>,
 
-    #[account(
-        mut,
-        associated_token::mint = token_mint,
-        associated_token::authority = taker
-    )]
-    pub taker_ata: Account<'info, TokenAccount>,
+    /// CHECK: I've to use UncheckedAccount because of 4 KB stack limit on BPF :(
+    #[account(mut)]
+    pub taker_ata: UncheckedAccount<'info>,
 
-    /// CHECK: Something
+    /// CHECK: I've to use UncheckedAccount because of 4 KB stack limit on BPF :(
     #[account(mut)]
     pub maker: UncheckedAccount<'info>,
 
-    /// CHECK: Something
-    #[account(mut)]
-    pub maker_ata: UncheckedAccount<'info>,
+    #[account(
+        mut,
+        associated_token::mint = token_mint,
+        associated_token::authority = maker
+    )]
+    pub maker_ata: Account<'info, TokenAccount>,
 
-    /// CHECK: Something
+    /// CHECK: I've to use UncheckedAccount because of 4 KB stack limit on BPF :(
     #[account(mut)]
     pub maker_positions: UncheckedAccount<'info>,
 
@@ -85,20 +88,25 @@ pub struct SettleOrder<'info> {
 
     #[account(
         mut,
-        associated_token::mint = token_mint,
-        associated_token:: authority = global_config,
+        token::mint = token_mint,
+        token::authority = global_config,
+        seeds = [b"margin-pool", global_config.key().as_ref()],
+        bump
     )]
     pub margin_pool: Account<'info, TokenAccount>,
 
     #[account(
         mut,
-        associated_token::mint = token_mint,
-        associated_token::authority = global_config
+        token::mint = token_mint,
+        token::authority = global_config,
+        seeds = [b"insurance-fund", global_config.key().as_ref()],
+        bump
     )]
     pub insurance_fund: Account<'info, TokenAccount>,
 
     pub token_program: Program<'info, Token>,
     pub system_program: Program<'info, System>,
+    pub associated_token_program: Program<'info, AssociatedToken>,
 }
 
 #[derive(AnchorDeserialize, AnchorSerialize, Clone)]
@@ -106,9 +114,9 @@ pub struct SettleOrderParams {
     pub market_symbol: String,
     pub taker: Pubkey,
     pub taker_order_id: u128,
-    pub maker: Option<Pubkey>,
-    pub maker_order_id: Option<u128>,
+    pub maker: Pubkey,
+    pub maker_order_id: u128,
     pub side: Side,
     pub taker_order_status: OrderStatus,
-    pub maker_order_status: Option<OrderStatus>,
+    pub maker_order_status: OrderStatus,
 }

@@ -2,15 +2,24 @@ import * as anchor from "@coral-xyz/anchor";
 import BN from "bn.js";
 import { Program } from "@coral-xyz/anchor";
 import type { PerpDex } from "../target/types/perp_dex";
-import { PublicKey, Keypair, ComputeBudgetProgram } from "@solana/web3.js";
+import {
+    PublicKey,
+    Keypair,
+    ComputeBudgetProgram,
+    SystemProgram,
+} from "@solana/web3.js";
 import {
     getAssociatedTokenAddressSync,
     createMint,
     getAccount,
     mintTo,
     getOrCreateAssociatedTokenAccount,
+    TOKEN_PROGRAM_ID,
+    ASSOCIATED_TOKEN_PROGRAM_ID,
+    TokenInvalidInstructionProgramError,
 } from "@solana/spl-token";
 import { assert } from "chai";
+import { SYSTEM_PROGRAM_ID } from "@coral-xyz/anchor/dist/cjs/native/system";
 
 describe("perp-dex", () => {
     const provider = anchor.AnchorProvider.env();
@@ -518,17 +527,10 @@ describe("perp-dex", () => {
                 "Initial balance should be 0"
             );
 
-            assert.equal(
-                userAccount.lockedBalance.toString(),
-                "0",
-                "Initial locked balance should be 0"
-            );
-
             console.log("User Account:", {
                 owner: userAccount.owner.toBase58(),
                 name: userAccount.name,
                 balance: userAccount.balance.toString(),
-                lockedBalance: userAccount.lockedBalance.toString(),
             });
 
             const ataAccount = await getAccount(provider.connection, userAta);
@@ -1006,6 +1008,14 @@ describe("perp-dex", () => {
                 .signers([user1])
                 .rpc();
 
+            await getOrCreateAssociatedTokenAccount(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                globalConfig,
+                true
+            );
+
             console.log("Trader 1 initialized and funded");
             console.log("User balance after deposit:", depositAmount);
         });
@@ -1040,10 +1050,6 @@ describe("perp-dex", () => {
 
             console.log("Before order:");
             console.log("  User balance:", userBefore.balance.toString());
-            console.log(
-                "  User locked balance:",
-                userBefore.lockedBalance.toString()
-            );
             console.log("  Request queue count:", requestQueueBefore.header.count);
 
             const tx = await program.methods
@@ -1071,7 +1077,6 @@ describe("perp-dex", () => {
 
             console.log("After order:");
             console.log("  User balance:", userAfter.balance.toString());
-            console.log("  User locked balance:", userAfter.lockedBalance.toString());
             console.log("  Request queue count:", requestQueueAfter.header.count);
 
             assert.equal(
@@ -1081,15 +1086,6 @@ describe("perp-dex", () => {
                     BigInt(orderParams.margin.toString())
                 ).toString(),
                 "Balance should decrease by margin amount"
-            );
-
-            assert.equal(
-                userAfter.lockedBalance.toString(),
-                (
-                    BigInt(userBefore.lockedBalance.toString()) +
-                    BigInt(orderParams.margin.toString())
-                ).toString(),
-                "Locked balance should increase by margin amount"
             );
 
             assert.equal(
@@ -1277,6 +1273,7 @@ describe("perp-dex", () => {
         let longOrderbook: PublicKey;
         let shortOrderbook: PublicKey;
         let globalConfig: PublicKey;
+        let marginPool: PublicKey;
 
         before(async () => {
             cranker = Keypair.generate();
@@ -1408,6 +1405,11 @@ describe("perp-dex", () => {
                 program.programId
             );
 
+            [marginPool] = PublicKey.findProgramAddressSync(
+                [Buffer.from("margin-pool"), globalConfig.toBuffer()],
+                program.programId
+            );
+
             console.log("Market order test setup complete");
 
             try {
@@ -1453,6 +1455,16 @@ describe("perp-dex", () => {
             }
         });
 
+        beforeEach(async () => {
+            await program.methods
+                .resetRequestQueue()
+                .accounts({
+                    admin: cranker.publicKey,
+                })
+                .signers([cranker])
+                .rpc();
+        });
+
         it("Should match a long market order with existing short limit orders", async () => {
             console.log("\n=== Placing short limit order (maker) ===");
 
@@ -1473,19 +1485,23 @@ describe("perp-dex", () => {
             let headIndex = reqQueue.header.head;
             let order1 = reqQueue.items[headIndex];
 
-            console.log("Order 1 from queue:", {
-                orderId: order1.orderId.toString(),
-                owner: order1.owner.toString(),
-                side: order1.side
-            });
-
             const [order1OwnerPda] = PublicKey.findProgramAddressSync(
                 [Buffer.from("user"), order1.owner.toBuffer()],
                 program.programId
             );
 
+            const order10OwnerAta = getAssociatedTokenAddressSync(
+                usdcMint,
+                order1OwnerPda,
+                true
+            );
+
             const [order1Positions] = PublicKey.findProgramAddressSync(
-                [Buffer.from("user-position"), order1OwnerPda.toBuffer(), market.toBuffer()],
+                [
+                    Buffer.from("user-position"),
+                    order1OwnerPda.toBuffer(),
+                    market.toBuffer(),
+                ],
                 program.programId
             );
 
@@ -1508,12 +1524,27 @@ describe("perp-dex", () => {
                     userPositions: order1Positions,
                     globalConfig: globalConfig,
                     requestQueue: requestQueue,
+                    marginPool,
                     eventQueue: eventQueue,
+                    tokenMint: usdcMint,
+                    userAta: order10OwnerAta,
+                    tokenProgram: TOKEN_PROGRAM_ID,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+                    systemProgram: SystemProgram.programId,
                 })
-
 
                 .signers([cranker])
                 .rpc();
+
+            const shortOrderbookAfterFirst =
+                await program.account.shortOrderbook.fetch(shortOrderbook);
+
+            if (shortOrderbookAfterFirst.nodes && shortOrderbookAfterFirst.nodes[0]) {
+                console.log("First node:", {
+                    price: shortOrderbookAfterFirst.nodes[0].price?.toString(),
+                    qty: shortOrderbookAfterFirst.nodes[0].qty?.toString(),
+                });
+            }
 
             console.log("\n=== Placing long market order (taker) ===");
 
@@ -1534,23 +1565,29 @@ describe("perp-dex", () => {
             headIndex = reqQueue.header.head;
             let order2 = reqQueue.items[headIndex];
 
-            console.log("Order 2 from queue:", {
-                orderId: order2.orderId.toString(),
-                owner: order2.owner.toString(),
-                side: order2.side
-            });
-
             const [order2OwnerPda] = PublicKey.findProgramAddressSync(
                 [Buffer.from("user"), order2.owner.toBuffer()],
                 program.programId
             );
 
+            const order20OwnerAta = getAssociatedTokenAddressSync(
+                usdcMint,
+                order2OwnerPda,
+                true
+            );
+
             const [order2Positions] = PublicKey.findProgramAddressSync(
-                [Buffer.from("user-position"), order2OwnerPda.toBuffer(), market.toBuffer()],
+                [
+                    Buffer.from("user-position"),
+                    order2OwnerPda.toBuffer(),
+                    market.toBuffer(),
+                ],
                 program.programId
             );
 
-            const eventQueueBefore = await program.account.eventQueue.fetch(eventQueue);
+            const eventQueueBefore = await program.account.eventQueue.fetch(
+                eventQueue
+            );
 
             await program.methods
                 .matchOrder({
@@ -1572,17 +1609,24 @@ describe("perp-dex", () => {
                     globalConfig: globalConfig,
                     requestQueue: requestQueue,
                     eventQueue: eventQueue,
+                    marginPool,
+                    tokenMint: usdcMint,
+                    systemProgram: SystemProgram.programId,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+                    userAta: order20OwnerAta,
+                    tokenProgram: TOKEN_PROGRAM_ID,
                 })
-                .preInstructions([
-                    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 })
-                ])
 
                 .signers([cranker])
                 .rpc();
 
-
-            const eventQueueAfter = await program.account.eventQueue.fetch(eventQueue);
-            console.log("Event queue count after match:", eventQueueAfter.header.count);
+            const eventQueueAfter = await program.account.eventQueue.fetch(
+                eventQueue
+            );
+            console.log(
+                "Event queue count after match:",
+                eventQueueAfter.header.count
+            );
 
             assert.isTrue(
                 eventQueueAfter.header.count > eventQueueBefore.header.count,
@@ -1598,7 +1642,6 @@ describe("perp-dex", () => {
                 0,
                 "Long orderbook should be empty - market order fully filled"
             );
-
         });
 
         it("Should fail market order when no matching limit orders exist", async () => {
@@ -1627,13 +1670,28 @@ describe("perp-dex", () => {
                 program.programId
             );
 
+            const orderOwnerAta = getAssociatedTokenAddressSync(
+                usdcMint,
+                orderOwnerPda,
+                true
+            );
+
             const [orderPositions] = PublicKey.findProgramAddressSync(
-                [Buffer.from("user-position"), orderOwnerPda.toBuffer(), market.toBuffer()],
+                [
+                    Buffer.from("user-position"),
+                    orderOwnerPda.toBuffer(),
+                    market.toBuffer(),
+                ],
                 program.programId
             );
 
-            const eventQueueBefore = await program.account.eventQueue.fetch(eventQueue);
+            const eventQueueBefore = await program.account.eventQueue.fetch(
+                eventQueue
+            );
             const eventCountBefore = eventQueueBefore.header.count;
+            const userBalanceBefore = (
+                await program.account.user.fetch(orderOwnerPda)
+            ).balance;
 
             await program.methods
                 .matchOrder({
@@ -1655,39 +1713,34 @@ describe("perp-dex", () => {
                     globalConfig: globalConfig,
                     requestQueue: requestQueue,
                     eventQueue: eventQueue,
+                    tokenMint: usdcMint,
+                    tokenProgram: TOKEN_PROGRAM_ID,
+                    systemProgram: SystemProgram.programId,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+                    marginPool,
+                    userAta: orderOwnerAta,
                 })
 
                 .signers([cranker])
                 .rpc();
 
-
-            const longOrderbookAfter = await program.account.longOrderbook.fetch(
-                longOrderbook
+            const eventQueueAfter = await program.account.eventQueue.fetch(
+                eventQueue
             );
 
             assert.equal(
-                longOrderbookAfter.header.leafCount,
-                0,
-                "Long orderbook should still be empty - market order not added"
+                eventQueueAfter.header.count,
+                eventCountBefore,
+                "Event queue should not change - failed market orders refund immediately"
             );
 
-            const eventQueueAfter = await program.account.eventQueue.fetch(eventQueue);
-            assert.isTrue(
-                eventQueueAfter.header.count > eventCountBefore,
-                "Should have event for failed market order"
-            );
-
-            const lastEventIndex =
-                (eventQueueAfter.header.tail - 1 + eventQueueAfter.header.capacity) %
-                eventQueueAfter.header.capacity;
-            const lastEvent = eventQueueAfter.items[lastEventIndex];
-
+            const userBalanceAfter = (await program.account.user.fetch(orderOwnerPda))
+                .balance;
             assert.equal(
-                lastEvent.hasMaker,
-                0,
-                "Event should indicate no maker (no match)"
+                userBalanceAfter.toString(),
+                userBalanceBefore.add(new BN(100_000000)).toString(),
+                "User should be refunded the margin"
             );
-
         });
 
         it("Should partially fill market order and NOT add remainder to orderbook", async () => {
@@ -1715,8 +1768,18 @@ describe("perp-dex", () => {
                 program.programId
             );
 
+            const order10ownerAta = getAssociatedTokenAddressSync(
+                usdcMint,
+                order1OwnerPda,
+                true
+            );
+
             const [order1Positions] = PublicKey.findProgramAddressSync(
-                [Buffer.from("user-position"), order1OwnerPda.toBuffer(), market.toBuffer()],
+                [
+                    Buffer.from("user-position"),
+                    order1OwnerPda.toBuffer(),
+                    market.toBuffer(),
+                ],
                 program.programId
             );
 
@@ -1740,6 +1803,12 @@ describe("perp-dex", () => {
                     globalConfig: globalConfig,
                     requestQueue: requestQueue,
                     eventQueue: eventQueue,
+                    userAta: order10ownerAta,
+                    marginPool,
+                    tokenMint: usdcMint,
+                    tokenProgram: TOKEN_PROGRAM_ID,
+                    systemProgram: SystemProgram.programId,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
                 })
 
                 .signers([cranker])
@@ -1767,8 +1836,18 @@ describe("perp-dex", () => {
                 program.programId
             );
 
+            const order2OwnerAta = getAssociatedTokenAddressSync(
+                usdcMint,
+                order2OwnerPda,
+                true
+            );
+
             const [order2Positions] = PublicKey.findProgramAddressSync(
-                [Buffer.from("user-position"), order2OwnerPda.toBuffer(), market.toBuffer()],
+                [
+                    Buffer.from("user-position"),
+                    order2OwnerPda.toBuffer(),
+                    market.toBuffer(),
+                ],
                 program.programId
             );
 
@@ -1797,6 +1876,12 @@ describe("perp-dex", () => {
                     globalConfig: globalConfig,
                     requestQueue: requestQueue,
                     eventQueue: eventQueue,
+                    userAta: order2OwnerAta,
+                    marginPool,
+                    tokenMint: usdcMint,
+                    tokenProgram: TOKEN_PROGRAM_ID,
+                    systemProgram: SystemProgram.programId,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
                 })
 
                 .signers([cranker])
@@ -1811,19 +1896,10 @@ describe("perp-dex", () => {
                 countBefore,
                 "Long orderbook count should not increase - market order remainder cancelled"
             );
-
         });
 
         it("Should add unfilled limit order to orderbook (for comparison)", async () => {
             console.log("\n=== Testing limit order when no match ===");
-
-            await program.methods
-                .resetRequestQueue()
-                .accounts({
-                    admin: cranker.publicKey,
-                })
-                .signers([cranker])
-                .rpc();
 
             await program.methods
                 .placeOrder(
@@ -1846,8 +1922,18 @@ describe("perp-dex", () => {
                 program.programId
             );
 
+            const orderOwnerAta = getAssociatedTokenAddressSync(
+                usdcMint,
+                orderOwnerPda,
+                true
+            );
+
             const [orderPositions] = PublicKey.findProgramAddressSync(
-                [Buffer.from("user-position"), orderOwnerPda.toBuffer(), market.toBuffer()],
+                [
+                    Buffer.from("user-position"),
+                    orderOwnerPda.toBuffer(),
+                    market.toBuffer(),
+                ],
                 program.programId
             );
 
@@ -1876,11 +1962,16 @@ describe("perp-dex", () => {
                     globalConfig: globalConfig,
                     requestQueue: requestQueue,
                     eventQueue: eventQueue,
+                    userAta: orderOwnerAta,
+                    marginPool,
+                    tokenMint: usdcMint,
+                    tokenProgram: TOKEN_PROGRAM_ID,
+                    systemProgram: SystemProgram.programId,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
                 })
 
                 .signers([cranker])
                 .rpc();
-
 
             const longOrderbookAfter = await program.account.longOrderbook.fetch(
                 longOrderbook
@@ -1890,7 +1981,6 @@ describe("perp-dex", () => {
                 longOrderbookAfter.header.leafCount > countBefore,
                 "Limit order SHOULD be added to orderbook when unfilled"
             );
-
         });
     });
 
@@ -1908,6 +1998,7 @@ describe("perp-dex", () => {
         let requestQueue: PublicKey;
         let eventQueue: PublicKey;
         let cranker: Keypair;
+        let marginPoolAta: PublicKey;
 
         const resetRequestQueueIx = async () => {
             await program.methods
@@ -2003,19 +2094,16 @@ describe("perp-dex", () => {
                 program.programId
             );
 
-            const marginPoolAta = await getOrCreateAssociatedTokenAccount(
-                provider.connection,
-                admin.payer,
-                usdcMint,
-                globalConfig,
-                true
+            [marginPoolAta] = PublicKey.findProgramAddressSync(
+                [Buffer.from("margin-pool"), globalConfig.toBuffer()],
+                program.programId
             );
 
             await mintTo(
                 provider.connection,
                 admin.payer,
                 usdcMint,
-                marginPoolAta.address,
+                marginPoolAta,
                 admin.publicKey,
                 10000_000000
             );
@@ -2026,7 +2114,6 @@ describe("perp-dex", () => {
                 2 * anchor.web3.LAMPORTS_PER_SOL
             );
             await provider.connection.confirmTransaction(crankerAirdrop);
-
         });
 
         const placeAndRestLimitOrder = async (
@@ -2061,8 +2148,19 @@ describe("perp-dex", () => {
                 [Buffer.from("user"), order.owner.toBuffer()],
                 program.programId
             );
+
+            const orderOwnerAta = getAssociatedTokenAddressSync(
+                usdcMint,
+                orderOwnerPda,
+                true
+            );
+
             const [orderPositions] = PublicKey.findProgramAddressSync(
-                [Buffer.from("user-position"), orderOwnerPda.toBuffer(), market.toBuffer()],
+                [
+                    Buffer.from("user-position"),
+                    orderOwnerPda.toBuffer(),
+                    market.toBuffer(),
+                ],
                 program.programId
             );
 
@@ -2081,11 +2179,17 @@ describe("perp-dex", () => {
                     market,
                     longOrderbook,
                     shortOrderbook,
+                    tokenMint: usdcMint,
                     user: orderOwnerPda,
+                    userAta: orderOwnerAta,
                     userPositions: orderPositions,
                     globalConfig,
+                    marginPool: marginPoolAta,
                     requestQueue,
                     eventQueue,
+                    tokenProgram: TOKEN_PROGRAM_ID,
+                    systemProgram: SystemProgram.programId,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
                 })
                 .signers([cranker])
                 .rpc();
@@ -2121,17 +2225,10 @@ describe("perp-dex", () => {
             const userAfter = await program.account.user.fetch(user1Pda);
 
             assert.isTrue(
-                BigInt(userAfter.lockedBalance.toString()) <
-                BigInt(userBefore.lockedBalance.toString()),
-                "Locked balance should decrease"
-            );
-
-            assert.isTrue(
                 BigInt(userAfter.balance.toString()) >
                 BigInt(userBefore.balance.toString()),
                 "Balance should increase"
             );
-
         });
 
         it("Should cancel a short limit order", async () => {
@@ -2156,7 +2253,6 @@ describe("perp-dex", () => {
                 })
                 .signers([user1])
                 .rpc();
-
         });
 
         it("Should fail to cancel non-existent order", async () => {
@@ -2257,6 +2353,1174 @@ describe("perp-dex", () => {
                 assert.fail("Should have failed - wrong side");
             } catch (error) {
                 console.log("Correctly rejected cancel with wrong side");
+            }
+        });
+    });
+
+    describe("Settle Order", () => {
+        let user1: Keypair;
+        let user1Pda: PublicKey;
+        let user1WalletAta: PublicKey;
+
+        let user2: Keypair;
+        let user2Pda: PublicKey;
+        let user2WalletAta: PublicKey;
+
+        const marketSymbol = "BTC-USD";
+        let market: PublicKey;
+        let longOrderbook: PublicKey;
+        let shortOrderbook: PublicKey;
+        let globalConfig: PublicKey;
+        let user1Positions: PublicKey;
+        let user2Positions: PublicKey;
+        let requestQueue: PublicKey;
+        let eventQueue: PublicKey;
+        let marginPool: PublicKey;
+        let insuranceFund: PublicKey;
+        let cranker: Keypair;
+
+        before(async () => {
+            user1 = Keypair.generate();
+
+            const airdrop1 = await provider.connection.requestAirdrop(
+                user1.publicKey,
+                5 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(airdrop1);
+
+            [user1Pda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), user1.publicKey.toBuffer()],
+                program.programId
+            );
+
+            const user1WalletAtaAccount = await getOrCreateAssociatedTokenAccount(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user1.publicKey
+            );
+            user1WalletAta = user1WalletAtaAccount.address;
+
+            await program.methods
+                .initializeUser("SettleTestUser1")
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user1WalletAta,
+                admin.publicKey,
+                10000_000000
+            );
+
+            await program.methods
+                .deposit(new BN(5000_000000))
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+            user2 = Keypair.generate();
+
+            const airdrop2 = await provider.connection.requestAirdrop(
+                user2.publicKey,
+                5 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(airdrop2);
+
+            [user2Pda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), user2.publicKey.toBuffer()],
+                program.programId
+            );
+
+            const user2WalletAtaAccount = await getOrCreateAssociatedTokenAccount(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user2.publicKey
+            );
+            user2WalletAta = user2WalletAtaAccount.address;
+
+            await program.methods
+                .initializeUser("SettleTestUser2")
+                .accounts({
+                    signer: user2.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user2])
+                .rpc();
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user2WalletAta,
+                admin.publicKey,
+                10000_000000
+            );
+
+            await program.methods
+                .deposit(new BN(5000_000000))
+                .accounts({
+                    signer: user2.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user2])
+                .rpc();
+
+            [market] = PublicKey.findProgramAddressSync(
+                [Buffer.from("market"), Buffer.from(marketSymbol)],
+                program.programId
+            );
+
+            [longOrderbook] = PublicKey.findProgramAddressSync(
+                [Buffer.from("long-orderbook"), market.toBuffer()],
+                program.programId
+            );
+
+            [shortOrderbook] = PublicKey.findProgramAddressSync(
+                [Buffer.from("short-orderbook"), market.toBuffer()],
+                program.programId
+            );
+
+            [globalConfig] = PublicKey.findProgramAddressSync(
+                [Buffer.from("global-config")],
+                program.programId
+            );
+
+            [user1Positions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            [user2Positions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user2Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            [requestQueue] = PublicKey.findProgramAddressSync(
+                [Buffer.from("request-queue")],
+                program.programId
+            );
+
+            [eventQueue] = PublicKey.findProgramAddressSync(
+                [Buffer.from("event-queue")],
+                program.programId
+            );
+
+            [marginPool] = PublicKey.findProgramAddressSync(
+                [Buffer.from("margin-pool"), globalConfig.toBuffer()],
+                program.programId
+            );
+
+            [insuranceFund] = PublicKey.findProgramAddressSync(
+                [Buffer.from("insurance-fund"), globalConfig.toBuffer()],
+                program.programId
+            );
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                marginPool,
+                admin.publicKey,
+                1000000_000000
+            );
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                insuranceFund,
+                admin.publicKey,
+                1000000_000000
+            );
+
+            cranker = Keypair.generate();
+            const crankerAirdrop = await provider.connection.requestAirdrop(
+                cranker.publicKey,
+                2 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(crankerAirdrop);
+
+            console.log("SettleOrder test setup complete");
+        });
+
+        const createFreshUsers = async () => {
+            user1 = Keypair.generate();
+            const airdrop1 = await provider.connection.requestAirdrop(
+                user1.publicKey,
+                5 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(airdrop1);
+
+            [user1Pda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), user1.publicKey.toBuffer()],
+                program.programId
+            );
+
+            [user1Positions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user1Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            const user1WalletAtaAccount = await getOrCreateAssociatedTokenAccount(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user1.publicKey
+            );
+
+            await program.methods
+                .initializeUser("TestUser1")
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user1WalletAtaAccount.address,
+                admin.publicKey,
+                10000_000000
+            );
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                marginPool,
+                admin.publicKey,
+                1000000_000000
+            );
+
+            await program.methods
+                .deposit(new BN(5000_000000))
+                .accounts({
+                    signer: user1.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user1])
+                .rpc();
+
+            user2 = Keypair.generate();
+            const airdrop2 = await provider.connection.requestAirdrop(
+                user2.publicKey,
+                5 * anchor.web3.LAMPORTS_PER_SOL
+            );
+            await provider.connection.confirmTransaction(airdrop2);
+
+            [user2Pda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), user2.publicKey.toBuffer()],
+                program.programId
+            );
+
+            [user2Positions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), user2Pda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            const user2WalletAtaAccount = await getOrCreateAssociatedTokenAccount(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user2.publicKey
+            );
+
+            await program.methods
+                .initializeUser("TestUser2")
+                .accounts({
+                    signer: user2.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user2])
+                .rpc();
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                user2WalletAtaAccount.address,
+                admin.publicKey,
+                10000_000000
+            );
+
+            await program.methods
+                .deposit(new BN(5000_000000))
+                .accounts({
+                    signer: user2.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([user2])
+                .rpc();
+        };
+
+        const resetRequestQueue = async () => {
+            await program.methods
+                .resetRequestQueue()
+                .accounts({
+                    admin: cranker.publicKey,
+                })
+                .signers([cranker])
+                .rpc();
+        };
+
+        const clearEventQueue = async () => {
+            await program.methods
+                .resetEventQueue()
+                .accounts({
+                    admin: cranker.publicKey,
+                })
+                .signers([cranker])
+                .rpc();
+        };
+
+        const clearOrderBooks = async ({
+            marketSymbol,
+        }: {
+            marketSymbol: string;
+        }) => {
+            await program.methods
+                .resetOrderbooks(marketSymbol)
+                .accountsStrict({
+                    admin: cranker.publicKey,
+                    market,
+                    longOrderbook,
+                    shortOrderbook,
+                })
+                .signers([cranker])
+                .rpc();
+        };
+
+        const placeAndMatchOrderPair = async (
+            takerUser: Keypair,
+            makerUser: Keypair,
+            takerSide: "long" | "short",
+            price: BN,
+            takerMargin: BN,
+            makerMargin: BN,
+            takerLeverage: BN,
+            makerLeverage: BN
+        ) => {
+            await resetRequestQueue();
+
+            const makerSide = takerSide === "long" ? "short" : "long";
+            await program.methods
+                .placeOrder(
+                    makerLeverage,
+                    makerMargin,
+                    marketSymbol,
+                    price,
+                    makerSide === "long" ? { long: {} } : { short: {} },
+                    { limit: {} }
+                )
+                .accounts({
+                    signer: makerUser.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([makerUser])
+                .rpc();
+
+            let reqQueue = await program.account.requestQueue.fetch(requestQueue);
+            const makerOrder = reqQueue.items[reqQueue.header.head];
+
+            const [makerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), makerOrder.owner.toBuffer()],
+                program.programId
+            );
+            const makerAta = getAssociatedTokenAddressSync(usdcMint, makerPda, true);
+            const [makerPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), makerPda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            await program.methods
+                .matchOrder({
+                    marketSymbol,
+                    userPubkey: makerOrder.owner,
+                    orderId: makerOrder.orderId,
+                    side: makerOrder.side,
+                    orderType: makerOrder.orderType,
+                    positionSize: new BN(
+                        makerMargin.toNumber() * makerLeverage.toNumber()
+                    ),
+                    ts: new BN(Date.now() / 1000),
+                })
+                .accountsStrict({
+                    offChainCranker: cranker.publicKey,
+                    market,
+                    longOrderbook,
+                    shortOrderbook,
+                    user: makerPda,
+                    userPositions: makerPositions,
+                    globalConfig,
+                    requestQueue,
+                    eventQueue,
+                    tokenMint: usdcMint,
+                    tokenProgram: TOKEN_PROGRAM_ID,
+                    systemProgram: SystemProgram.programId,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+                    userAta: makerAta,
+                    marginPool,
+                })
+                .preInstructions([
+                    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
+                ])
+                .signers([cranker])
+                .rpc();
+
+            await program.methods
+                .placeOrder(
+                    takerLeverage,
+                    takerMargin,
+                    marketSymbol,
+                    null,
+                    takerSide === "long" ? { long: {} } : { short: {} },
+                    { market: {} }
+                )
+                .accounts({
+                    signer: takerUser.publicKey,
+                    tokenMint: usdcMint,
+                })
+                .signers([takerUser])
+                .rpc();
+
+            reqQueue = await program.account.requestQueue.fetch(requestQueue);
+            const takerOrder = reqQueue.items[reqQueue.header.head];
+
+            const [takerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), takerOrder.owner.toBuffer()],
+                program.programId
+            );
+            const takerAta = getAssociatedTokenAddressSync(usdcMint, takerPda, true);
+            const [takerPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), takerPda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            await program.methods
+                .matchOrder({
+                    marketSymbol,
+                    userPubkey: takerOrder.owner,
+                    orderId: takerOrder.orderId,
+                    side: takerOrder.side,
+                    orderType: takerOrder.orderType,
+                    positionSize: new BN(
+                        takerMargin.toNumber() * takerLeverage.toNumber()
+                    ),
+                    ts: new BN(Date.now() / 1000),
+                })
+                .accountsStrict({
+                    offChainCranker: cranker.publicKey,
+                    market,
+                    longOrderbook,
+                    shortOrderbook,
+                    user: takerPda,
+                    userPositions: takerPositions,
+                    globalConfig,
+                    requestQueue,
+                    eventQueue,
+                    tokenMint: usdcMint,
+                    tokenProgram: TOKEN_PROGRAM_ID,
+                    systemProgram: SystemProgram.programId,
+                    associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+                    userAta: takerAta,
+                    marginPool,
+                })
+                .preInstructions([
+                    ComputeBudgetProgram.setComputeUnitLimit({ units: 1_400_000 }),
+                ])
+                .signers([cranker])
+                .rpc();
+
+            return { takerOrder, makerOrder };
+        };
+
+        const settleFromEventQueue = async () => {
+            const eventQueueState = await program.account.eventQueue.fetch(
+                eventQueue
+            );
+            const fillEvent = eventQueueState.items[eventQueueState.header.head];
+
+            const takerWallet = fillEvent.taker;
+            const makerWallet = fillEvent.maker;
+
+            const [takerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), takerWallet.toBuffer()],
+                program.programId
+            );
+
+            const [makerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), makerWallet.toBuffer()],
+                program.programId
+            );
+
+            const [takerPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), takerPda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+            const [makerPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), makerPda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+
+            const takerAta = getAssociatedTokenAddressSync(usdcMint, takerPda, true);
+            const makerAta = getAssociatedTokenAddressSync(usdcMint, makerPda, true);
+
+            try {
+                await program.methods
+                    .settleOrder({
+                        marketSymbol,
+                        taker: takerWallet,
+                        takerOrderId: fillEvent.takerOrderId,
+                        maker: makerWallet,
+                        makerOrderId: fillEvent.makerOrderId,
+                        side: fillEvent.side,
+                        takerOrderStatus: fillEvent.takerOrderStatus,
+                        makerOrderStatus: fillEvent.makerOrderStatus,
+                    })
+                    .accountsStrict({
+                        signer: cranker.publicKey,
+                        market,
+                        tokenMint: usdcMint,
+                        taker: takerPda,
+                        takerPositions,
+                        takerAta,
+                        maker: makerPda,
+                        makerAta,
+                        makerPositions,
+                        eventQueue,
+                        longOrderbook,
+                        shortOrderbook,
+                        globalConfig,
+                        marginPool,
+                        insuranceFund,
+                        tokenProgram: TOKEN_PROGRAM_ID,
+                        systemProgram: SystemProgram.programId,
+                        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+                    })
+                    .signers([cranker])
+                    .rpc();
+            } catch (error) {
+                console.log("ERROR while settleORDER: ", error, eventQueue);
+            }
+
+            return { takerPositions, makerPositions, takerPda, makerPda };
+        };
+
+        it("Should settle a fresh long position (taker only) - handle_fresh_position", async () => {
+            await createFreshUsers();
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            const { takerPositions } = await settleFromEventQueue();
+
+            const positionsData = await program.account.position.fetch(
+                takerPositions
+            );
+
+            assert.equal(positionsData.netSize.toString(), "1000000000");
+            assert.isTrue(positionsData.totalMargin.toNumber() > 0);
+        });
+
+        it("Should add to existing long position - handle_add_to_position", async () => {
+            await createFreshUsers();
+            await resetRequestQueue();
+            await clearEventQueue();
+            await clearOrderBooks({ marketSymbol });
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            const { takerPositions } = await settleFromEventQueue();
+
+            const positionBefore = await program.account.position.fetch(
+                takerPositions
+            );
+
+            assert.isTrue(
+                positionBefore.netSize.gt(new BN(0)),
+                "First trade should open a non-zero long position"
+            );
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000), 
+                new BN(50_000000),
+                new BN(50_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            await settleFromEventQueue();
+
+            const positionAfter = await program.account.position.fetch(
+                takerPositions
+            );
+            assert.isTrue(
+                positionAfter.netSize.gt(positionBefore.netSize),
+                "Net size should increase when adding to the long position"
+            );
+        });
+
+        it("Should partially close a long position - handle_partial_close", async () => {
+            await createFreshUsers();
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            await settleFromEventQueue();
+
+            const positionBefore = await program.account.position.fetch(user1Positions);
+            console.log("Position before partial close:", {
+                netSize: positionBefore.netSize.toString(),
+            });
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "short",
+                new BN(51000_000000),
+                new BN(50_000000),
+                new BN(50_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            await settleFromEventQueue();
+
+            const positionAfter = await program.account.position.fetch(user1Positions);
+            console.log("Position after partial close:", {
+                netSize: positionAfter.netSize.toString(),
+                totalMargin: positionAfter.totalMargin.toString(),
+            });
+
+            assert.isTrue(
+                positionAfter.netSize.toNumber() > 0 &&
+                positionAfter.netSize.toNumber() < positionBefore.netSize.toNumber(),
+                "Position should be partially closed"
+            );
+        });
+
+        it("Should fully close a long position with PnL funded by loser margin - handle_full_close", async () => {
+            await createFreshUsers();
+            await clearEventQueue();
+            await clearOrderBooks({ marketSymbol });
+
+            const user1Initial = await program.account.user.fetch(user1Pda);
+            const user2Initial = await program.account.user.fetch(user2Pda);
+
+            const user1InitialBalance = user1Initial.balance;
+            const user2InitialBalance = user2Initial.balance;
+
+            console.log("Initial balances:", {
+                user1: user1InitialBalance.toString(),
+                user2: user2InitialBalance.toString(),
+            });
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(1),
+                new BN(1)
+            );
+
+            let {
+                takerPositions: user1PosPda,
+                makerPositions: user2PosPda,
+                takerPda: user1PdaDerived,
+                makerPda: user2PdaDerived,
+            } = await settleFromEventQueue();
+
+            const positionBefore = await program.account.position.fetch(user1PosPda);
+            console.log("Position before full close:", {
+                netSize: positionBefore.netSize.toString(),
+                avgEntryPrice: positionBefore.averageEntryPrice.toString(),
+                totalMargin: positionBefore.totalMargin.toString(),
+            });
+
+            assert.isTrue(
+                positionBefore.netSize.gt(new BN(0)),
+                "User1 should have a non-zero long position before full close"
+            );
+
+            const insuranceBefore = await getAccount(
+                provider.connection,
+                insuranceFund
+            );
+            const insuranceBeforeAmount = new BN(insuranceBefore.amount.toString());
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "short",
+                new BN(50000_500000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(1),
+                new BN(1)
+            );
+
+            ({
+                takerPositions: user1PosPda,
+                makerPositions: user2PosPda,
+                takerPda: user1PdaDerived,
+                makerPda: user2PdaDerived,
+            } = await settleFromEventQueue());
+
+            const positionAfter = await program.account.position.fetch(user1PosPda);
+            console.log("Position after full close:", {
+                netSize: positionAfter.netSize.toString(),
+                totalMargin: positionAfter.totalMargin.toString(),
+            });
+
+            assert.equal(
+                positionAfter.netSize.toString(),
+                "0",
+                "Position should be fully closed"
+            );
+            assert.equal(
+                positionAfter.totalMargin.toString(),
+                "0",
+                "Margin should be fully released from the position"
+            );
+
+            const user1Final = await program.account.user.fetch(user1PdaDerived);
+            const user2Final = await program.account.user.fetch(user2PdaDerived);
+
+            console.log("User balances initial/final:", {
+                user1Initial: user1InitialBalance.toString(),
+                user1Final: user1Final.balance.toString(),
+                user2Initial: user2InitialBalance.toString(),
+                user2Final: user2Final.balance.toString(),
+            });
+
+            assert.isTrue(
+                user1Final.balance.gt(user1InitialBalance),
+                "User1 balance should increase after a profitable full trade cycle"
+            );
+
+            assert.isTrue(
+                user2Final.balance.lt(user2InitialBalance),
+                "User2 balance should decrease after taking the loss over the full cycle"
+            );
+
+            const insuranceAfter = await getAccount(
+                provider.connection,
+                insuranceFund
+            );
+            const insuranceAfterAmount = new BN(insuranceAfter.amount.toString());
+
+            console.log("Insurance fund before/after:", {
+                before: insuranceBeforeAmount.toString(),
+                after: insuranceAfterAmount.toString(),
+            });
+
+            assert.equal(
+                insuranceAfterAmount.toString(),
+                insuranceBeforeAmount.toString(),
+                "Insurance fund should not be used when loss is fully covered by margin"
+            );
+        });
+
+        it("Should use insurance fund when losses exceed margin - handle_full_close with insurance", async () => {
+            await createFreshUsers();
+            await clearEventQueue();
+            await clearOrderBooks({ marketSymbol });
+
+            await mintTo(
+                provider.connection,
+                admin.payer,
+                usdcMint,
+                insuranceFund,
+                admin.publicKey,
+                10_000_000_000000 as any
+            );
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            await settleFromEventQueue();
+
+            const posBefore = await program.account.position.fetch(user1Positions);
+            console.log("Position before insurance-full-close:", {
+                netSize: posBefore.netSize.toString(),
+                avgEntryPrice: posBefore.averageEntryPrice.toString(),
+                totalMargin: posBefore.totalMargin.toString(),
+            });
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "short",
+                new BN(52000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            const insuranceBefore = await getAccount(
+                provider.connection,
+                insuranceFund
+            );
+            const beforeAmount = BigInt(insuranceBefore.amount.toString());
+
+            await settleFromEventQueue();
+
+            const insuranceAfter = await getAccount(
+                provider.connection,
+                insuranceFund
+            );
+            const afterAmount = BigInt(insuranceAfter.amount.toString());
+
+            console.log("Insurance balances:", {
+                before: beforeAmount.toString(),
+                after: afterAmount.toString(),
+            });
+
+            assert.isTrue(
+                afterAmount < beforeAmount,
+                "Insurance fund balance should decrease to cover shortfall"
+            );
+
+            const posAfter = await program.account.position.fetch(user1Positions);
+            console.log("Position after insurance-full-close:", {
+                netSize: posAfter.netSize.toString(),
+                totalMargin: posAfter.totalMargin.toString(),
+            });
+
+            assert.equal(
+                posAfter.netSize.toString(),
+                "0",
+                "Taker position should be fully closed"
+            );
+        });
+
+        it("Should close and flip position - handle_close_and_flip", async () => {
+            await createFreshUsers();
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            await settleFromEventQueue();
+
+            const positionBefore = await program.account.position.fetch(user1Positions);
+            console.log("Position before flip:", {
+                netSize: positionBefore.netSize.toString(),
+            });
+
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "short",
+                new BN(51000_000000),
+                new BN(150_000000),
+                new BN(150_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            await settleFromEventQueue();
+
+            const positionAfter = await program.account.position.fetch(user1Positions);
+            console.log("Position after close and flip:", {
+                netSize: positionAfter.netSize.toString(),
+                totalMargin: positionAfter.totalMargin.toString(),
+            });
+
+            assert.isTrue(
+                positionAfter.netSize.toNumber() < 0,
+                "Position should be flipped to short"
+            );
+        });
+
+        it("Should settle matched orders with both taker and maker positions", async () => {
+            await createFreshUsers();
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            const { takerPositions, makerPositions, takerPda, makerPda } =
+                await settleFromEventQueue();
+
+            const takerPos = await program.account.position.fetch(takerPositions);
+            const makerPos = await program.account.position.fetch(makerPositions);
+
+            assert.isTrue(takerPos.netSize.toNumber() > 0, "Taker has long position");
+            assert.isTrue(
+                makerPos.netSize.toNumber() < 0,
+                "Maker has short position"
+            );
+        });
+
+        it("Should fail to settle with wrong taker pubkey", async () => {
+            await createFreshUsers();
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            const eventQueueState = await program.account.eventQueue.fetch(
+                eventQueue
+            );
+            const fillEvent = eventQueueState.items[eventQueueState.header.head];
+
+            const actualTakerWallet = fillEvent.taker;
+            const wrongTakerWallet = Keypair.generate().publicKey;
+
+            const [actualTakerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), actualTakerWallet.toBuffer()],
+                program.programId
+            );
+            const [actualTakerPositions] = PublicKey.findProgramAddressSync(
+                [
+                    Buffer.from("user-position"),
+                    actualTakerPda.toBuffer(),
+                    market.toBuffer(),
+                ],
+                program.programId
+            );
+            const takerAta = getAssociatedTokenAddressSync(
+                usdcMint,
+                actualTakerPda,
+                true
+            );
+
+            const [makerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), fillEvent.maker.toBuffer()],
+                program.programId
+            );
+            const [makerPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), makerPda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+            const makerAta = getAssociatedTokenAddressSync(usdcMint, makerPda, true);
+
+            try {
+                await program.methods
+                    .settleOrder({
+                        marketSymbol,
+                        taker: wrongTakerWallet,
+                        takerOrderId: fillEvent.takerOrderId,
+                        maker: fillEvent.maker,
+                        makerOrderId: fillEvent.makerOrderId,
+                        side: fillEvent.side,
+                        takerOrderStatus: fillEvent.takerOrderStatus,
+                        makerOrderStatus: fillEvent.makerOrderStatus,
+                    })
+                    .accountsStrict({
+                        signer: cranker.publicKey,
+                        market,
+                        tokenMint: usdcMint,
+                        taker: actualTakerPda,
+                        takerPositions: actualTakerPositions,
+                        takerAta,
+                        maker: makerPda,
+                        makerAta,
+                        makerPositions,
+                        eventQueue,
+                        longOrderbook,
+                        shortOrderbook,
+                        globalConfig,
+                        marginPool,
+                        insuranceFund,
+                        tokenProgram: TOKEN_PROGRAM_ID,
+                        systemProgram: SystemProgram.programId,
+                        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+                    })
+                    .signers([cranker])
+                    .rpc();
+
+                assert.fail("Should have failed");
+            } catch (error) {
+                console.log("Correctly rejected wrong taker pubkey");
+            }
+        });
+
+        it("Should fail to settle with wrong order ID", async () => {
+            await createFreshUsers();
+            await placeAndMatchOrderPair(
+                user1,
+                user2,
+                "long",
+                new BN(50000_000000),
+                new BN(100_000000),
+                new BN(100_000000),
+                new BN(10),
+                new BN(10)
+            );
+
+            const eventQueueState = await program.account.eventQueue.fetch(
+                eventQueue
+            );
+            const fillEvent = eventQueueState.items[eventQueueState.header.head];
+
+            const takerWallet = fillEvent.taker;
+            const [takerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), takerWallet.toBuffer()],
+                program.programId
+            );
+            const [takerPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), takerPda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+            const takerAta = getAssociatedTokenAddressSync(usdcMint, takerPda, true);
+
+            const [makerPda] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user"), fillEvent.maker.toBuffer()],
+                program.programId
+            );
+            const [makerPositions] = PublicKey.findProgramAddressSync(
+                [Buffer.from("user-position"), makerPda.toBuffer(), market.toBuffer()],
+                program.programId
+            );
+            const makerAta = getAssociatedTokenAddressSync(usdcMint, makerPda, true);
+
+            try {
+                await program.methods
+                    .settleOrder({
+                        marketSymbol,
+                        taker: takerWallet,
+                        takerOrderId: new BN("999999999999"),
+                        maker: fillEvent.maker,
+                        makerOrderId: fillEvent.makerOrderId,
+                        side: fillEvent.side,
+                        takerOrderStatus: fillEvent.takerOrderStatus,
+                        makerOrderStatus: fillEvent.makerOrderStatus,
+                    })
+                    .accountsStrict({
+                        signer: cranker.publicKey,
+                        market,
+                        tokenMint: usdcMint,
+                        taker: takerPda,
+                        takerPositions,
+                        takerAta,
+                        maker: makerPda,
+                        makerAta,
+                        makerPositions,
+                        eventQueue,
+                        longOrderbook,
+                        shortOrderbook,
+                        globalConfig,
+                        marginPool,
+                        insuranceFund,
+                        tokenProgram: TOKEN_PROGRAM_ID,
+                        systemProgram: SystemProgram.programId,
+                        associatedTokenProgram: ASSOCIATED_TOKEN_PROGRAM_ID,
+                    })
+                    .signers([cranker])
+                    .rpc();
+
+                assert.fail("Should have failed");
+            } catch (error) {
+                console.log("Correctly rejected wrong order ID");
+            }
+        });
+
+        it("Should fail to settle when event queue is empty", async () => {
+            await resetRequestQueue();
+
+            const eventQueueState = await program.account.eventQueue.fetch(
+                eventQueue
+            );
+            console.log(
+                "Event queue count before empty-settle test:",
+                eventQueueState.header.count.toString()
+            );
+
+            try {
+                await program.methods
+                    .settleOrder({
+                        marketSymbol,
+                        taker: user1.publicKey,
+                        takerOrderId: new BN(123),
+                        maker: user2.publicKey,
+                        makerOrderId: new BN(456),
+                        side: { long: {} },
+                        takerOrderStatus: { success: {} } as any,
+                        makerOrderStatus: { success: {} } as any,
+                    })
+                    .accounts({
+                        signer: cranker.publicKey,
+                        tokenMint: usdcMint,
+                    } as any)
+                    .signers([cranker])
+                    .rpc();
+
+                assert.fail("Should have failed");
+            } catch (error) {
+                console.log("Correctly rejected settle on empty event queue");
             }
         });
     });

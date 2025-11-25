@@ -55,10 +55,6 @@ pub fn handler(ctx: Context<CancelOrder>, params: CancelOrderParams) -> Result<(
 
     transfer(cpi_ctx, user_margin)?;
 
-    user.locked_balance = user
-        .locked_balance
-        .checked_sub(user_margin)
-        .ok_or(ErrorCode::InvalidCalculation)?;
     user.balance = user
         .balance
         .checked_add(user_margin)

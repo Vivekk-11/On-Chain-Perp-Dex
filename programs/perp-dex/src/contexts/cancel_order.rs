@@ -68,8 +68,10 @@ pub struct CancelOrder<'info> {
 
     #[account(
         mut,
-        associated_token::mint = token_mint,
-        associated_token::authority = global_config,
+        token::mint = token_mint,
+        token::authority = global_config,
+        seeds = [b"margin-pool", global_config.key().as_ref()],
+        bump
     )]
     pub margin_pool: Account<'info, TokenAccount>,
 

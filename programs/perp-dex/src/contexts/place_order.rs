@@ -41,9 +41,18 @@ pub struct PlaceOrder<'info> {
 
     #[account(
         seeds = [b"global-config"],
-        bump  
+        bump 
     )]
     pub global_config: Account<'info, GlobalConfig>,
+
+    #[account(
+        mut,
+        token::mint = token_mint,
+        token::authority = global_config,
+        seeds = [b"margin-pool", global_config.key().as_ref()],
+        bump
+    )]
+    pub margin_pool: Account<'info, TokenAccount>,
 
     #[account(
         init_if_needed,
@@ -55,6 +64,7 @@ pub struct PlaceOrder<'info> {
     pub user_positions: AccountLoader<'info, Position>,
 
     #[account(
+        mut,
         associated_token::mint = token_mint,
         associated_token::authority = user,
     )]

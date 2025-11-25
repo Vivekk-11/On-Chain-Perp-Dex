@@ -79,7 +79,6 @@ pub struct FillEvent {
     pub side: Side,
     pub order_type: Type,
     pub market_symbol: [u8; 16],
-    pub has_maker: u8,
 }
 
 #[account(zero_copy)]
@@ -113,23 +112,11 @@ impl EventQueue {
             market_symbol: *market_symbol,
             taker_order_id: fill_event.taker_order_id,
             taker: fill_event.taker,
-            maker_order_id: if fill_event.has_maker == 1 {
-                Some(fill_event.maker_order_id)
-            } else {
-                None
-            },
-            maker: if fill_event.has_maker == 1 {
-                Some(fill_event.maker)
-            } else {
-                None
-            },
+            maker_order_id: fill_event.maker_order_id,
+            maker: fill_event.maker,
             side: fill_event.side,
             taker_order_status: fill_event.taker_order_status,
-            maker_order_status: if fill_event.has_maker == 1 {
-                Some(fill_event.maker_order_status)
-            } else {
-                None
-            },
+            maker_order_status: fill_event.maker_order_status,
         });
 
         Ok(())
